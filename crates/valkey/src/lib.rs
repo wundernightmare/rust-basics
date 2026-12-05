@@ -1,25 +1,5 @@
-//! `valkey` — shared Valkey (Redis-compatible) cache for rust-basics services.
-//!
-//! The cache analogue of the `httpx` HTTP scaffolding and the Rust counterpart
-//! of the Go sibling's `libs/valkey`. It wraps the maintained, widely-used
-//! `redis` (redis-rs) client — which speaks RESP to a Valkey server — behind a
-//! small, cloneable [`Cache`] handle with:
-//!
-//! - typed key/value + JSON helpers and a small set-of-ids API (enough to back
-//!   `crates/tasks`' store on Valkey alone — no separate database);
-//! - a **synchronous** readiness check ([`Cache::readiness_check`]) that plugs
-//!   straight into `httpx::Health`. Because that registry runs checks
-//!   synchronously, a background task probes the server every few seconds and
-//!   the check just reads the cached health flag — no blocking in the readiness
-//!   handler.
-//!
-//! ```no_run
-//! # async fn run() -> anyhow::Result<()> {
-//! let cfg = valkey::Config::from_env("TASKS_")?;
-//! let cache = valkey::Cache::connect(&cfg).await?;
-//! cache.set_json("task:1", &"hello", None).await?;
-//! # Ok(()) }
-//! ```
+//! Cloneable Valkey cache with typed values, JSON helpers, and id sets.
+//! A background probe exposes synchronous readiness to `httpx::Health`.
 
 #![allow(
     clippy::must_use_candidate,

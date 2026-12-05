@@ -1,12 +1,4 @@
-//! ping — the service's HTTP surface, kept thin: cross-cutting concerns
-//! (logging, metrics, health, shutdown) live in `httpx`. This crate also shows
-//! how the shared library crates plug in:
-//!
-//! - [`ratelimit`] guards `/ping` (and `/version`) with a per-client GCRA limit;
-//! - [`secrets`] backs an optional Bearer-protected `/secure` route, holding the
-//!   key as a redacted [`secrets::SecretString`] and comparing in constant time.
-//!
-//! Split into a lib so the routes are testable without spawning the binary.
+//! Ping routes with per-client rate limiting and an optional protected route.
 
 #![allow(clippy::must_use_candidate)]
 

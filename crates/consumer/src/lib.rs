@@ -1,11 +1,5 @@
-//! consumer — a Kafka consumer worker that drains the `tasks.events` topic
-//! produced by `crates/tasks`. The broker-fed counterpart to `heartbeat`'s
-//! ticker: the worker loop and the shared `httpx` health/metrics server run
-//! concurrently under one `tokio::select!`. For each `task.created` event it
-//! bumps a Prometheus counter; an undecodable message is counted as skipped and
-//! acknowledged (a poison record must not wedge the loop).
-//!
-//! Split into a lib so the worker is unit-testable without spawning the binary.
+//! Consume task events, counting decoded and skipped records. Invalid records
+//! are acknowledged so they cannot block the consumer loop.
 
 #![allow(
     clippy::must_use_candidate,

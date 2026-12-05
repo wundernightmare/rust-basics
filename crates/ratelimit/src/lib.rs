@@ -1,10 +1,4 @@
-//! `ratelimit` — a keyed GCRA rate limiter built on
-//! [`governor`](https://docs.rs/governor).
-//!
-//! GCRA (the Generic Cell Rate Algorithm) smooths bursts to a sustained rate
-//! using lock-free atomics — no background sweep, no mutex. In wundernightmare-edge
-//! this lives inside `resilient-http-client`; here it's a standalone, generic
-//! crate keyed by anything `Hash + Eq + Clone` (an IP, an API token, a user id).
+//! Keyed GCRA rate limiting with lock-free state and optional async throttling.
 //!
 //! ```
 //! use ratelimit::Limiter;

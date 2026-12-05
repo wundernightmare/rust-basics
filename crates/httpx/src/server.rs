@@ -88,8 +88,6 @@ impl Server {
     }
 }
 
-// ── built-in handlers ─────────────────────────────────────────────────────────
-
 async fn live() -> impl IntoResponse {
     Json(json!({ "status": "ok" }))
 }
@@ -116,8 +114,6 @@ async fn metrics_handler(Extension(metrics): Extension<Metrics>) -> impl IntoRes
     metrics.render()
 }
 
-// ── metrics middleware ────────────────────────────────────────────────────────
-
 async fn track_metrics(
     Extension(metrics): Extension<Metrics>,
     req: Request,
@@ -141,8 +137,6 @@ async fn track_metrics(
     );
     resp
 }
-
-// ── graceful shutdown ─────────────────────────────────────────────────────────
 
 async fn shutdown_signal(health: Health) {
     let ctrl_c = async {

@@ -1,7 +1,4 @@
-//! Command `tasks` — the Valkey + Kafka + OpenTelemetry CRUD service. Loads
-//! config (YAML + env), initialises tracing, connects its dependencies (failing
-//! fast at boot if any is unreachable), registers their readiness checks and
-//! serves the routes on the shared `httpx` scaffolding.
+//! Configure dependencies and tracing before serving the tasks routes.
 
 use tasks::{routes, AppState, Config, TaskStore};
 

@@ -1,5 +1,4 @@
-//! Integration tests for the Valkey cache against a real server via
-//! testcontainers. They no-op (print a skip line) when Docker is unavailable.
+//! Test against real Valkey; skip when Docker is unavailable.
 
 use std::time::Duration;
 

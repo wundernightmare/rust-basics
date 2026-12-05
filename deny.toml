@@ -3,8 +3,6 @@
 #
 # Run:  cargo deny check            (from workspace root, via `just deny`)
 #       cargo deny check licenses   (single category)
-
-# ── Advisories ────────────────────────────────────────────────────────────────
 # Checks against the RustSec advisory database (https://rustsec.org/).
 [advisories]
 unmaintained            = "workspace"   # only fail for workspace-owned crates
@@ -12,12 +10,7 @@ unsound                 = "all"         # UB is never acceptable
 yanked                  = "warn"
 unused-ignored-advisory = "warn"
 # Each ignore MUST cite the affected dep path and a removal trigger.
-# Empty: the astral-tokio-tar / rustls-pemfile waivers were removed once
-# testcontainers 0.27 pulled astral-tokio-tar 0.6.4 (past the fixed 0.6.2)
-# and dropped rustls-pemfile entirely — exactly the trigger they cited.
 ignore = []
-
-# ── Licenses ──────────────────────────────────────────────────────────────────
 [licenses]
 # All workspace crates are proprietary (publish = false); skip licence check.
 private.ignore = true
@@ -34,14 +27,10 @@ allow = [
     "CDLA-Permissive-2.0", # webpki-roots (via rustls TLS stack)
     "CC0-1.0",             # tiny-keccak etc. (ahash transitive)
 ]
-
-# ── Bans ────────────────────────────────────────────────────────────────────
 [bans]
 multiple-versions   = "warn"   # duplicate transitive versions: warn, don't block
 wildcards           = "deny"   # no `version = "*"` in our manifests…
 allow-wildcard-paths = true    # …except internal path deps (httpx, ratelimit, …)
-
-# ── Sources ────────────────────────────────────────────────────────────────
 [sources]
 unknown-registry = "deny"
 unknown-git      = "deny"

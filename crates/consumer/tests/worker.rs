@@ -1,5 +1,4 @@
-//! Integration test: produce events to a real Kafka broker, run the worker, and
-//! assert it counts consumed vs. skipped. No-ops when Docker is unavailable.
+//! Verify consumed and skipped counts against real Kafka; skip without Docker.
 
 use std::time::Duration;
 

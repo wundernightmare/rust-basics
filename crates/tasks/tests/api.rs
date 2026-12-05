@@ -1,6 +1,4 @@
-//! Full-vertical integration test for the tasks service — HTTP → Valkey → Kafka
-//! — driven against the assembled router (no socket) with real containers. It
-//! no-ops (prints a skip line) when Docker is unavailable.
+//! Exercise HTTP → Valkey → Kafka without a socket; skip without Docker.
 
 use std::sync::Arc;
 use std::time::Duration;

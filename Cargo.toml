@@ -13,14 +13,10 @@ members = [
     "crates/consumer",
 ]
 resolver = "2"
-
-# ── Shared package metadata ────────────────────────────────────────────────────
 [workspace.package]
 edition      = "2021"
 rust-version = "1.89"
 publish      = false
-
-# ── Shared build profiles ─────────────────────────────────────────────────────
 [profile.release]
 lto           = "thin"   # thin LTO: safe for local dev + CI (low RAM)
 codegen-units = 1
@@ -36,8 +32,6 @@ lto             = "thin"
 codegen-units   = 16
 debug           = 2
 strip           = "none"
-
-# ── Shared dependencies ────────────────────────────────────────────────────────
 # Rule (inherited from wundernightmare-edge): a dep goes here when it appears in ≥2
 # member crates at the same version. Crates reference these with
 # `{ workspace = true [, features = [...]] }`.

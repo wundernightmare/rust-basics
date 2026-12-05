@@ -1,7 +1,4 @@
-//! Command `consumer` — the Kafka consumer worker. Connects to the broker
-//! (failing fast at boot), runs the consume loop and the shared `httpx`
-//! health/metrics server concurrently under one `tokio::select!`, so either half
-//! failing tears the other down — the `heartbeat` pattern, fed by a broker.
+//! Run the consumer and health server together under graceful shutdown.
 
 use consumer::{Config, Worker};
 

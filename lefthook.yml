@@ -4,8 +4,6 @@
 #
 # `glob` scopes each command to commits that touched matching files, so a
 # pure-docs commit doesn't burn the cache on a no-op clippy run.
-
-# ── pre-commit ──────────────────────────────────────────────────────────────
 # Fast correctness gates.
 pre-commit:
   parallel: true
@@ -22,8 +20,6 @@ pre-commit:
     ts-lint:
       glob: "e2e/**/*.ts"
       run: cd e2e && pnpm lint
-
-# ── pre-push ────────────────────────────────────────────────────────────────
 # Heavier checks — too slow for every commit, fast enough before a push.
 pre-push:
   commands:

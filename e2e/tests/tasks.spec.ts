@@ -2,8 +2,6 @@ import { expect, test } from "@playwright/test";
 
 import { CONSUMER_URL, TASKS_URL, WITH_DEPS } from "../helpers/env";
 
-// This suite drives the data-services vertical (Valkey + Kafka) and only runs
-// when E2E_WITH_DEPS=1 — see fixtures/services.ts and `just e2e-deps`.
 test.describe("tasks service", () => {
   test.skip(!WITH_DEPS, "needs Valkey + Kafka (run `just e2e-deps`)");
 

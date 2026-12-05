@@ -1,23 +1,5 @@
-//! Lock-free circuit breaker.
-//!
-//! ## State machine
-//!
-//! ```text
-//!                failures / window >= threshold
-//!  ┌─────────┐  AND requests >= min_requests   ┌──────┐
-//!  │  Closed │ ──────────────────────────────► │ Open │
-//!  └─────────┘                                 └──────┘
-//!       ▲                                          │
-//!       │  probe succeeds                          │ half_open_timeout elapsed
-//!       │                                          ▼
-//!       │                                    ┌──────────┐
-//!       └──────────────────────────────────── │ HalfOpen │
-//!         probe fails → back to Open          └──────────┘
-//! ```
-//!
-//! All transitions use atomic compare-exchange; the sliding window uses two
-//! `AtomicU32` counters plus an `AtomicU64` window-start timestamp rotated via
-//! a CAS so only one thread clears the counters.
+//! Lock-free Closed → Open → `HalfOpen` circuit breaker. Atomic CAS transitions
+//! admit one recovery probe and rotate the sliding failure window.
 
 use std::sync::atomic::{AtomicU32, AtomicU64, AtomicU8, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};

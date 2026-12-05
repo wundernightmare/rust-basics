@@ -1,12 +1,5 @@
-//! tasks — the "everything" service of this workspace: a small Tasks CRUD API
-//! that wires every shared data lib together. Persistence is Valkey
-//! ([`valkey`] — no relational database in this workspace), writes publish a
-//! `task.created` event to Kafka ([`kafka`]), requests are traced ([`otelx`])
-//! and errors are RFC 9457 [`httpx::Problem`] responses. `crates/consumer`
-//! drains the events this service produces.
-//!
-//! Split into a lib so the routes are testable against the assembled router
-//! without binding a socket (via `tower::ServiceExt::oneshot`).
+//! Tasks CRUD over Valkey with Kafka events and RFC 9457 errors.
+//! The assembled router supports socket-free tests.
 
 #![allow(
     clippy::must_use_candidate,
@@ -73,10 +66,7 @@ fn not_found(id: &str) -> Problem {
         .with_extension("code", "task_not_found")
 }
 
-/// `POST /tasks` — persist a new task, publish a `task.created` event and return
-/// it. The event is best-effort: a task is durable once stored, so a broker
-/// hiccup logs a warning rather than failing the request (production would close
-/// that gap with a transactional outbox).
+/// Persist a task before attempting a best-effort Kafka event.
 async fn create(
     State(state): State<AppState>,
     body: Result<Json<CreateTask>, JsonRejection>,

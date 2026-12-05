@@ -1,10 +1,4 @@
-# GitLab CI — mirrors .github/workflows/{ci,appsec,docker}.yml.
-#
-# rust-basics is a Cargo workspace; jobs operate on every member at once
-# (cargo … --workspace), so there's no per-crate fan-out. Container-backed
-# integration tests (testcontainers) + Docker builds use a Docker-in-Docker
-# service. Toolchain pinned via rust-toolchain.toml (channel 1.99); AppSec tool
-# versions mirror mise.toml.
+# Mirror GitHub workflows using workspace-wide Cargo commands and rust-toolchain.toml.
 
 stages:
   - check
@@ -14,8 +8,6 @@ stages:
 
 default:
   image: rust:1.99-trixie
-
-# ── check: rustfmt gate + clippy (pedantic/perf/suspicious denied) ────────────
 fmt:
   stage: check
   script:
@@ -27,8 +19,6 @@ clippy:
   script:
     - rustup component add clippy
     - cargo clippy --workspace --all-targets -- -D warnings -D clippy::pedantic -D clippy::perf -D clippy::suspicious
-
-# ── test: unit + testcontainers integration (Valkey / Kafka) ──────────────────
 test:
   stage: test
   services:
@@ -42,8 +32,6 @@ test:
     CI: "true"
   script:
     - cargo test --workspace
-
-# ── e2e: Playwright API suite against the spawned release binaries + deps ──────
 e2e:
   stage: test
   services:
@@ -63,8 +51,6 @@ e2e:
     - cd e2e && E2E_WITH_DEPS=1 pnpm test
   after_script:
     - docker compose -f docker/deps.yml down -v || true
-
-# ── security (AppSec) — mirrors appsec.yml ────────────────────────────────────
 secret-detection:
   stage: security
   image:
@@ -104,8 +90,6 @@ hadolint:
       - DOCKERFILE: [crates/ping/Dockerfile, crates/heartbeat/Dockerfile, crates/tasks/Dockerfile, crates/consumer/Dockerfile]
   script:
     - hadolint --config .hadolint.yaml "$DOCKERFILE"
-
-# ── docker: build each image, generate an SBOM, scan for CVEs ─────────────────
 docker-build-scan:
   stage: docker
   image: docker:27

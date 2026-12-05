@@ -1,45 +1,27 @@
-# benchmarks
+# Benchmarks
 
-k6 load tests for the rust-basics services. The Go analogue of the Rust
-sibling repo's `benchmarks/` — same profile catalogue, minus the cross-store
-invariant checks (these services have no datastores).
+k6 load tests for ping and tasks. `run-k6.sh` builds and manages ping;
+`run-k6-tasks.sh` does the same for tasks and requires Valkey and Kafka from
+`just infra-up`. Reports are written to the gitignored `results/` directory.
 
-## Layout
+## Ping profiles
 
-| File           | Purpose                                                        |
-| -------------- | ------------------------------------------------------------- |
-| `k6-ping.js`   | The k6 script: profiles + checks + custom metrics for `/ping` |
-| `run-k6.sh`    | Orchestrator — builds + starts ping, runs k6, tears down      |
-| `results/`     | Per-run `summary-<profile>.json` + stdout log (gitignored)    |
+| Profile | Shape | Recipe |
+| --- | --- | --- |
+| `smoke` | 50 VUs × 30s | `just bench-smoke` |
+| `load` | ramp 0→500 VUs | `just bench-load` |
+| `stress` | ramp 0→2000 VUs | `just bench-stress` |
+| `soak` | 500 VUs × 30m | `just bench-soak` |
+| `peak` | 25k req/s × 1m | `just bench-peak` |
 
-## Profiles
+Ping fails when error rates reach 1% or p95 latency reaches 50 ms.
 
-Selected by the `SCENARIO` env var (the `just bench-*` recipes set it):
+## Tasks profiles
 
-| Profile  | Shape                                  | `just` recipe   |
-| -------- | -------------------------------------- | --------------- |
-| `smoke`  | 50 VUs × 30s                           | `just bench-smoke`  |
-| `load`   | ramp 0→500 VUs (~3.5m)                 | `just bench-load`   |
-| `stress` | ramp 0→2000 VUs (~4m)                  | `just bench-stress` |
-| `soak`   | 500 VUs × 30m (leak detection)         | `just bench-soak`   |
-| `peak`   | constant-arrival-rate 25k req/s × 1m   | `just bench-peak`   |
+`just bench-tasks <smoke|load|stress|soak>` creates and reads tasks with lower
+concurrency because every iteration uses Valkey and Kafka. Smoke uses 20 VUs,
+load ramps to 200, stress to 800, and soak holds 200 for 30 minutes. Error-rate
+limits are 1% and the p95 latency limit is 250 ms.
 
-## Run
-
-```sh
-just bench-smoke                 # build ping, run the smoke profile, tear down
-# or directly:
-benchmarks/run-k6.sh load
-# or against an already-running service:
-k6 run -e BASE_URL=http://localhost:8080 -e SCENARIO=smoke benchmarks/k6-ping.js
-```
-
-## Thresholds
-
-The script fails the run if any threshold is breached:
-
-- `pong_errors` rate `< 1%`
-- `http_req_failed` rate `< 1%`
-- `http_req_duration` p95 `< 50ms` (a trivial handler should be well under this)
-
-Tune them in `k6-ping.js` → `options.thresholds`.
+To run against an existing service, set `BASE_URL` and `SCENARIO` when invoking
+the corresponding k6 script directly.

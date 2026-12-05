@@ -1,9 +1,4 @@
-//! heartbeat — a background ticker worker (the "worker" shape of this
-//! workspace, the analogue of a Kafka-consumer crate in wundernightmare-edge, minus
-//! the broker). On each tick it bumps `heartbeat_beats_total`; if an upstream
-//! URL is configured it also polls it through [`resilient_client`] and records
-//! the outcome in `heartbeat_upstream_checks_total{result}`. It still reuses the
-//! shared `httpx` server for its `/healthz`, `/readyz` and `/metrics` surface.
+//! Count ticks and optional upstream health-check results.
 
 use std::sync::Arc;
 use std::time::Duration;

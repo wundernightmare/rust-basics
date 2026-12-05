@@ -1,6 +1,4 @@
-//! Valkey-backed task store. With no relational database in this workspace,
-//! Valkey is the source of truth: each task is JSON at `task:{id}` and every id
-//! is kept in the `tasks` set so the list endpoint can enumerate them.
+//! Store task JSON at `task:{id}` and index ids in the `tasks` set.
 
 use valkey::Cache;
 
@@ -26,9 +24,6 @@ impl TaskStore {
     }
 
     /// Persist a task and add it to the index.
-    ///
-    /// # Errors
-    /// Propagates Valkey failures.
     pub async fn create(&self, task: &Task) -> anyhow::Result<()> {
         self.cache.set_json(&task_key(&task.id), task, None).await?;
         self.cache.set_add(INDEX_KEY, &task.id).await?;
@@ -36,17 +31,11 @@ impl TaskStore {
     }
 
     /// Fetch a task by id, or `None` if it does not exist.
-    ///
-    /// # Errors
-    /// Propagates Valkey failures.
     pub async fn get(&self, id: &str) -> anyhow::Result<Option<Task>> {
         self.cache.get_json(&task_key(id)).await
     }
 
     /// Return every task, newest first.
-    ///
-    /// # Errors
-    /// Propagates Valkey failures.
     pub async fn list(&self) -> anyhow::Result<Vec<Task>> {
         let ids = self.cache.set_members(INDEX_KEY).await?;
         let mut tasks = Vec::with_capacity(ids.len());
@@ -60,9 +49,6 @@ impl TaskStore {
     }
 
     /// Delete a task, returning whether it existed.
-    ///
-    /// # Errors
-    /// Propagates Valkey failures.
     pub async fn delete(&self, id: &str) -> anyhow::Result<bool> {
         let existed = self.get(id).await?.is_some();
         if existed {

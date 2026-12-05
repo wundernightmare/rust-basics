@@ -1,17 +1,6 @@
 #!/usr/bin/env bash
-# run-k6-tasks.sh — orchestrate a k6 load test against a freshly-built tasks service.
-#
-# Unlike run-k6.sh (ping), tasks needs its backing dependencies, so this script
-# assumes Valkey + Kafka are already up:
-#
-#   just infra-up            # docker compose -f docker/deps.yml up -d
-#   benchmarks/run-k6-tasks.sh smoke
-#
-# It builds the tasks release binary, points it at the host deps (localhost),
-# starts it, waits for /readyz, runs the chosen k6 profile, then tears it down.
-# Results land in benchmarks/results/.
-#
-# Usage: benchmarks/run-k6-tasks.sh <smoke|load|stress|soak>
+# Run <smoke|load|stress|soak> against tasks built with host dependencies.
+# Start Valkey and Kafka first with just infra-up.
 set -euo pipefail
 
 SCENARIO="${1:-smoke}"

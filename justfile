@@ -16,8 +16,6 @@ CRATES := "httpx resilient-client ratelimit secrets valkey kafka otelx ping hear
 default:
     @just --list --unsorted
 
-# ── Workspace build ───────────────────────────────────────────────────────────
-
 # Type-check every crate + target (fastest feedback)
 check:
     cargo check --workspace --all-targets
@@ -30,8 +28,6 @@ build:
 release:
     cargo build --workspace --release
 
-# ── Workspace test ────────────────────────────────────────────────────────────
-
 # Run all tests (no live services required)
 test *args:
     cargo test --workspace {{args}}
@@ -43,8 +39,6 @@ test-verbose:
 # Run tests matching a name filter
 test-filter FILTER:
     cargo test --workspace {{FILTER}}
-
-# ── Lint & format ─────────────────────────────────────────────────────────────
 
 # Clippy — deny warnings + pedantic/perf/suspicious (the wundernightmare-edge gate)
 lint:
@@ -63,8 +57,6 @@ fmt:
 fmt-check:
     cargo fmt --all -- --check
 
-# ── Security & docs ───────────────────────────────────────────────────────────
-
 # cargo-deny: licences + advisories + bans + sources
 deny:
     cargo deny check
@@ -76,8 +68,6 @@ audit:
 # Build docs with broken intra-doc link checking (CI gate)
 doc-check:
     RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
-
-# ── AppSec (source-side) — tools pinned in mise.toml, installed by setup-sec ──
 
 # One-time: install the AppSec toolchain via mise (idempotent)
 setup-sec:
@@ -104,8 +94,6 @@ sec-iac:
     #!/usr/bin/env bash
     set -euo pipefail
     find crates -name Dockerfile -print0 | xargs -0 -I{} mise exec -- hadolint --config .hadolint.yaml {}
-
-# ── Container CVE / SBOM / signing ────────────────────────────────────────────
 
 # Build a single service image locally (context = workspace root)
 docker-build SVC:
@@ -134,8 +122,6 @@ docker-sign SVC TAG:
 docker-verify SVC TAG:
     mise exec -- cosign verify --key cosign.pub --insecure-ignore-tlog=true rust-basics-{{SVC}}:{{TAG}}
 
-# ── CI gates ──────────────────────────────────────────────────────────────────
-
 # Standard pipeline: fmt-check → lint → test
 ci: fmt-check lint test
     @echo "CI passed"
@@ -143,8 +129,6 @@ ci: fmt-check lint test
 # Extended pipeline: + docs + supply-chain audit
 ci-full: fmt-check lint test doc-check deny
     @echo "CI-full passed"
-
-# ── Per-crate delegation ──────────────────────────────────────────────────────
 # Forward any recipe to a single crate's justfile, e.g. `just ping test`.
 
 httpx +args:
@@ -186,8 +170,6 @@ each RECIPE:
     set -euo pipefail
     for c in {{CRATES}}; do echo "══ $c: {{RECIPE}}"; just --justfile "crates/$c/justfile" {{RECIPE}}; done
 
-# ── Infra dependencies (Valkey + Kafka via docker compose) ─────────────────────
-
 # Bring up the backing services (Valkey, Kafka) in the background
 infra-up:
     docker compose -f docker/deps.yml up -d
@@ -209,8 +191,6 @@ stack-down:
     docker compose -f docker/stack.yml down -v
     docker compose -f docker/deps.yml down -v
 
-# ── Local bring-up (host services) ────────────────────────────────────────────
-
 # Build + run every service on the host (logs+pids under .run/)
 up *services:
     ./scripts/host-services-spawn.sh {{services}}
@@ -218,8 +198,6 @@ up *services:
 # Stop host services started by `just up`
 down:
     ./scripts/host-services-spawn.sh --stop
-
-# ── E2E (Playwright) ──────────────────────────────────────────────────────────
 
 # Install the Node workspace (Playwright e2e deps; API tests, no browsers)
 e2e-install:
@@ -248,8 +226,6 @@ e2e-deps: e2e-build
 e2e-report:
     cd e2e && pnpm report
 
-# ── k6 benchmarks ─────────────────────────────────────────────────────────────
-
 bench-smoke: release
     ./benchmarks/run-k6.sh smoke
 
@@ -269,8 +245,6 @@ bench-soak: release
 
 bench-peak: release
     ./benchmarks/run-k6.sh peak
-
-# ── Setup & housekeeping ──────────────────────────────────────────────────────
 
 # Install dev tools: rustup components + cargo-deny/audit/outdated, via mise
 setup:

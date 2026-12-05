@@ -17,8 +17,6 @@ use crate::config::{ClientConfig, OutboundTargetConfig};
 use crate::error::{OutboundError, ShutdownError};
 use crate::metrics::Metrics;
 
-// ── ResourceGroup ─────────────────────────────────────────────────────────────
-
 /// Identifies the outbound target for a request. The inner string matches an
 /// `outbound_targets[].name` in [`ClientConfig`]; unknown names get a fallback
 /// policy with default settings.
@@ -34,8 +32,6 @@ impl ResourceGroup {
         &self.0
     }
 }
-
-// ── OutboundRequest ───────────────────────────────────────────────────────────
 
 /// A request to send through the resilient client.
 #[derive(Debug, Clone)]
@@ -76,8 +72,6 @@ impl OutboundRequest {
     }
 }
 
-// ── PolicySet ─────────────────────────────────────────────────────────────────
-
 struct PolicySet {
     rate_limiter: DefaultDirectRateLimiter,
     circuit_breaker: CircuitBreaker,
@@ -105,8 +99,6 @@ enum ExecErr {
     Connect(String),
     Other(String),
 }
-
-// ── ResilientHttpClient ───────────────────────────────────────────────────────
 
 /// A shared reqwest connection pool fronted by per-target resilience policy.
 pub struct ResilientHttpClient {

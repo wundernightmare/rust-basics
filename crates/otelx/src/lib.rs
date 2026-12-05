@@ -1,18 +1,5 @@
-//! `otelx` — shared OpenTelemetry tracing setup for rust-basics services.
-//!
-//! The tracing analogue of `httpx`'s metrics, and the Rust counterpart of the
-//! Go sibling's `libs/otelx`. A service calls [`init`] once at boot to wire the
-//! `tracing` subscriber (env-filter + JSON/text fmt layer) together with an
-//! OTLP/gRPC OpenTelemetry exporter and the W3C trace-context propagator; the
-//! `TraceLayer` that `httpx::Server` already installs then turns every request
-//! into an exported span.
-//!
-//! It is kept out of `httpx` on purpose: `ping`/`heartbeat` stay free of the
-//! `OpenTelemetry` dependency tree, while services that span process boundaries
-//! (`tasks` → Kafka → `consumer`) opt in by calling [`init`] instead of
-//! `httpx::init_tracing`. Export is also opt-in at runtime — with
-//! `OTEL_ENABLED=false` (the default) only the fmt layer and propagator are
-//! installed, so the same binary runs with or without a collector.
+//! Initialize `tracing`, W3C propagation, and optional OTLP export.
+//! Kept separate so dependency-free services do not link OpenTelemetry.
 
 #![allow(
     clippy::must_use_candidate,
@@ -82,8 +69,7 @@ pub fn init(cfg: &Config, log_level: &str, log_format: &str) -> anyhow::Result<T
         .with_endpoint(&cfg.otel_endpoint)
         .build()?;
 
-    // 0.32: the batch processor owns its own thread, so `with_batch_exporter`
-    // no longer takes a runtime, and Resource is built rather than constructed.
+    // The batch processor owns its thread; no runtime argument is needed.
     let provider = SdkTracerProvider::builder()
         .with_batch_exporter(exporter)
         .with_sampler(Sampler::ParentBased(Box::new(Sampler::TraceIdRatioBased(

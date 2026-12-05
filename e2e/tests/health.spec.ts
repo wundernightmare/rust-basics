@@ -2,8 +2,6 @@ import { expect, test } from "@playwright/test";
 
 import { HEARTBEAT_URL, PING_URL } from "../helpers/env";
 
-// Both services get health + metrics for free from libs/httpx — assert the
-// shared surface behaves identically across an HTTP service and a worker.
 for (const [name, base] of [
   ["ping", PING_URL],
   ["heartbeat", HEARTBEAT_URL],

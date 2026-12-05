@@ -1,5 +1,4 @@
-//! Command `ping` — a minimal ping/pong HTTP service built on the shared
-//! `httpx` scaffolding, demonstrating the `ratelimit` and `secrets` crates.
+//! Serve the ping routes with shared HTTP scaffolding.
 
 use std::sync::Arc;
 

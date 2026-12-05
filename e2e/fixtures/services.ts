@@ -1,11 +1,4 @@
-/**
- * Service-spawn fixtures for the e2e harness.
- *
- * The Rust analogue of the golang-basics e2e/fixtures/services.ts: launch each
- * service binary (from the cargo `target/release/` dir) as a child process,
- * wait for its /healthz, and hand back the pids so globalTeardown can stop
- * them. No infra to start — these services have no external dependencies.
- */
+/** Spawn release binaries, wait for health, and persist pids for teardown. */
 import { type ChildProcess, spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -20,13 +13,7 @@ export interface ServiceSpec {
   env: Record<string, string>;
 }
 
-/**
- * tasks + consumer need Valkey + Kafka, so they are only spawned when
- * E2E_WITH_DEPS=1 (and `just infra-up` has the backing services up). The default
- * ping/heartbeat suite stays dependency-free. Their health URL is /readyz, not
- * /healthz: readiness only turns green once every dependency connects — exactly
- * the precondition tasks.spec.ts relies on.
- */
+/** Data services start only with dependencies; readiness proves they connected. */
 export const WITH_DEPS = process.env["E2E_WITH_DEPS"] === "1";
 
 export const SERVICES: ServiceSpec[] = [

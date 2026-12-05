@@ -1,16 +1,6 @@
 #!/usr/bin/env bash
-# host-services-spawn.sh — build + run the rust-basics services on the host.
-#
-# The Rust analogue of the golang-basics host-services-spawn.sh: it builds the
-# release binaries once (`cargo build --release`) then spawns each as a
-# background process, writing one pidfile + logfile per service under .run/,
-# plus a shared env file you can source to point tools (curl, k6) at the right
-# ports. No external infra to wait on — bring-up is "build, run, health-poll".
-#
-# Usage:
-#   scripts/host-services-spawn.sh                 # all services
-#   scripts/host-services-spawn.sh ping            # only these
-#   scripts/host-services-spawn.sh --stop          # stop everything started here
+# Build and spawn dependency-free services, writing pids, logs, and env.sh
+# under .run. Pass service names to select them or --stop to stop all.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

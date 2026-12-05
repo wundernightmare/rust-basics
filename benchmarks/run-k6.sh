@@ -1,11 +1,5 @@
 #!/usr/bin/env bash
-# run-k6.sh — orchestrate a k6 load test against a freshly-built ping service.
-#
-# Builds the ping release binary, starts it, waits for health, runs the chosen
-# k6 profile, then tears the service down. Results land in benchmarks/results/.
-# The Rust analogue of the golang-basics run-k6.sh.
-#
-# Usage: benchmarks/run-k6.sh <smoke|load|stress|soak|peak>
+# Build ping, run <smoke|load|stress|soak|peak>, and store results.
 set -euo pipefail
 
 SCENARIO="${1:-smoke}"

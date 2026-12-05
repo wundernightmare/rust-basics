@@ -1,6 +1,4 @@
-//! Integration tests for the Kafka producer/consumer against a real broker
-//! (Apache Kafka, `KRaft`) via testcontainers. They no-op (print a skip line)
-//! when Docker is unavailable.
+//! Test against a real Kafka broker; skip when Docker is unavailable.
 
 use std::sync::Arc;
 use std::time::Duration;

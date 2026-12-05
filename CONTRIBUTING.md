@@ -37,6 +37,8 @@ just hooks-install             # optional: lefthook pre-commit/pre-push gates
 
 ## Style & tests
 
+- Follow [AGENTS.md](AGENTS.md) for comments: document reasons, invariants,
+  contracts, and external constraints rather than restating code.
 - `cargo fmt` + the clippy gate (`-D pedantic -D perf -D suspicious`) — run
   `just lint` / `just fmt-check`.
 - Unit/integration tests live in each crate's `tests/`; drive HTTP via

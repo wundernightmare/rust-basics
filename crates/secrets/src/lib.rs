@@ -1,16 +1,5 @@
-//! `secrets` — small cryptographic helpers, modelled on wundernightmare-edge's
-//! `wundernightmare-secrets` (generic, no project coupling):
-//!
-//! - [`SealingKey`] + [`seal`]/[`open`] — AES-256-GCM authenticated encryption
-//!   (pure-Rust `RustCrypto`, no `OpenSSL`). The 96-bit nonce is random per seal
-//!   and prepended to the ciphertext.
-//! - [`SecretString`] / [`SecretBox`] (re-exported from `secrecy`) — values
-//!   that render as `[REDACTED]` in `Debug`, so an accidental
-//!   `tracing::debug!(?token)` can't leak them.
-//! - [`SecretCache`] — a lock-free (`arc-swap`) cache of decrypted secrets,
-//!   hot-swappable at runtime (the same pattern as a config handle).
-//! - [`constant_time_eq`] — length-checked constant-time byte comparison for
-//!   token/HMAC checks.
+//! AES-256-GCM sealing, redacted secret types, a lock-free secret cache, and
+//! constant-time comparison. Uses pure-Rust cryptography without OpenSSL.
 //!
 //! ```
 //! use secrets::{open, seal, SealingKey};
@@ -82,9 +71,7 @@ impl SealingKey {
     }
 
     fn cipher(&self) -> Aes256Gcm {
-        // aes-gcm 0.11 deprecated `from_slice` (it panicked on a length
-        // mismatch). `&[u8; N] -> &Array` is an infallible `From`, so the key
-        // length is now checked at compile time.
+        // The array conversion proves the key length at compile time.
         Aes256Gcm::new((&self.0).into())
     }
 }

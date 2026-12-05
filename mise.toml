@@ -1,12 +1,5 @@
-# mise tool versions for local development (inherited from wundernightmare-edge).
-#
-# The Rust toolchain is pinned in `rust-toolchain.toml` (read by rustup);
-# declaring it here too gets `rustc` / `cargo` shims without a shell hook. Node
-# is needed by the e2e Playwright suite; k6 drives the benchmarks.
-#
-# AppSec toolchain (semgrep / gitleaks / osv-scanner / hadolint) is installed by
-# `just setup-sec`; checks run via `just sec`. Versions mirror wundernightmare-edge so
-# the repos drift together.
+# Pin development and CI tools. rust-toolchain.toml owns the Rust version;
+# Node runs Playwright and k6 runs benchmarks. Install AppSec with just setup-sec.
 
 [tools]
 rust = "1.99"

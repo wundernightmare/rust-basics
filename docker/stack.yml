@@ -1,14 +1,4 @@
-# The application stack — tasks + consumer — wired to the backing services from
-# docker/deps.yml. The in-container counterpart to running the binaries on the
-# host: it proves the production images talk to real Valkey and Kafka over a
-# shared network.
-#
-# Usage (from the master worktree root):
-#   just stack-up      # brings deps up, then builds + runs the app images
-#   just stack-down    # tears everything (app + deps + volumes) down
-#
-# The app containers reach the broker at redpanda:29092 (the INTERNAL listener) and
-# Valkey by its compose service name — see docker/deps.yml.
+# Build and run tasks and consumer against deps with just stack-up.
 
 name: rust-basics-stack
 

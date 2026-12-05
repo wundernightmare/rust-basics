@@ -1,9 +1,4 @@
-//! Command `heartbeat` — a minimal background worker built on `httpx`. It runs
-//! a ticker loop (the "worker" shape of this workspace) while serving
-//! `/healthz`, `/readyz` and `/metrics` from the shared scaffolding, so it is
-//! observable like any other service. The HTTP server and the worker run
-//! concurrently under one `tokio::select!`; when the server stops on a signal,
-//! the worker is cancelled with it.
+//! Run the ticker and health server together under graceful shutdown.
 
 use heartbeat::{Config, Worker};
 

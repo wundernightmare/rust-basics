@@ -20,8 +20,6 @@ test.describe("heartbeat worker", () => {
     expect(second).toBeGreaterThan(first);
   });
 
-  // resilient-client integration: the worker polls ping's /healthz each tick
-  // (HEARTBEAT_UPSTREAM_URL) and records the outcome.
   test("records successful upstream checks via resilient-client", async ({ request }) => {
     await new Promise((r) => setTimeout(r, 700)); // let a few checks happen
     const body = await (await request.get(`${HEARTBEAT_URL}/metrics`)).text();

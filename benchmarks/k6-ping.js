@@ -1,7 +1,7 @@
 /**
  * k6 load test for the ping service.
  *
- * Profiles (SCENARIO env var) mirror the Rust sibling repo's bench profiles:
+ * Profiles (SCENARIO env var):
  *   smoke   — 50 VUs × 30s              (sanity)
  *   load    — ramp 0→500 VUs (~3.5m)
  *   stress  — ramp 0→2000 VUs (~4m)
@@ -17,13 +17,9 @@ import { Counter, Rate, Trend } from "k6/metrics";
 
 const BASE_URL = __ENV.BASE_URL || "http://localhost:8080";
 const SCENARIO = __ENV.SCENARIO || "smoke";
-
-// ── Custom metrics ────────────────────────────────────────────────────────────
 const pongErrors = new Rate("pong_errors");
 const pongOk = new Counter("pong_ok");
 const pongLatency = new Trend("pong_latency_ms", true);
-
-// ── Profiles ──────────────────────────────────────────────────────────────────
 const PROFILES = {
   smoke: { executor: "constant-vus", vus: 50, duration: "30s" },
   load: {
@@ -70,8 +66,6 @@ export const options = {
     http_req_duration: ["p(95)<50"], // p95 under 50ms for a trivial handler
   },
 };
-
-// ── Iteration ─────────────────────────────────────────────────────────────────
 export default function () {
   const res = http.get(`${BASE_URL}/ping?msg=k6`);
   const ok = check(res, {

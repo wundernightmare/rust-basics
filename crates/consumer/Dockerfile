@@ -1,21 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# ─────────────────────────────────────────────────────────────────────────────
-# consumer — multi-stage production image (cargo-chef, modelled on ping)
-#
-# Build context — workspace ROOT (two levels up from this file):
-#   docker build -f crates/consumer/Dockerfile --tag consumer:dev .   ← workspace root
-#
-# AppSec: distroless cc runtime, non-root (uid 65532), minimal surface. rdkafka's
-# librdkafka is vendored and statically linked (zlib too, via libz-static), so
-# nothing beyond glibc/libgcc ships.
-#
-# Runtime injection (never bake these into the image)
-# ────────────────────────────────────────────────────
-#   CONSUMER_KAFKA_BROKERS  broker1:9092,broker2:9092
-#   CONSUMER_KAFKA_TOPIC    tasks.events
-#   CONSUMER_KAFKA_GROUP    tasks-consumer
-#   CONSUMER_OTEL_ENABLED   true to export traces
-# ─────────────────────────────────────────────────────────────────────────────
+# Build from the workspace root using the tasks image's static Kafka linkage.
 
 ARG RUST_VERSION=1.99
 ARG DEBIAN_CODENAME=trixie

@@ -6,8 +6,6 @@
 default:
     @just --list --unsorted
 
-# ── Build ─────────────────────────────────────────────────────────────────────
-
 # Type-check without codegen (fastest feedback)
 check:
     cargo check --all-targets
@@ -24,8 +22,6 @@ release:
 run *args:
     cargo run -- {{args}}
 
-# ── Test ──────────────────────────────────────────────────────────────────────
-
 # Run all tests (no live services required)
 test *args:
     cargo test {{args}}
@@ -37,8 +33,6 @@ test-verbose:
 # Run tests matching a name filter
 test-filter FILTER:
     cargo test {{FILTER}}
-
-# ── Lint & format ─────────────────────────────────────────────────────────────
 
 # Clippy — deny warnings + pedantic/perf/suspicious lint groups
 lint:
@@ -57,8 +51,6 @@ fmt:
 fmt-check:
     cargo fmt -- --check
 
-# ── Docs ──────────────────────────────────────────────────────────────────────
-
 # Build and open documentation
 doc:
     cargo doc --no-deps --open
@@ -66,8 +58,6 @@ doc:
 # Build docs and check for broken intra-doc links (CI gate)
 doc-check:
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
-
-# ── CI ────────────────────────────────────────────────────────────────────────
 
 # Full per-crate CI pipeline: format → lint → test
 ci: fmt-check lint test

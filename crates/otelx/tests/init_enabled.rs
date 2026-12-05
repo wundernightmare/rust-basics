@@ -1,6 +1,4 @@
-//! Export-enabled path of `otelx::init`. Kept in its own test binary so the
-//! process-global subscriber/tracer provider it installs is not pre-empted by
-//! the disabled-path tests in `init.rs` (`try_init` keeps the first one).
+//! Test export in a separate binary because global telemetry initializes once.
 
 use std::net::TcpListener;
 use std::time::{Duration, Instant};

@@ -9,11 +9,6 @@
 # id = "RUSTSEC-YYYY-NNNN"
 # reason = "transitive only, not reachable; remove when <crate> bumps past vX.Y.Z"
 
-# astral-tokio-tar / rustls-pemfile waivers (RUSTSEC-2026-0066 / -0112 / -0113 /
-# / -0145 / RUSTSEC-2025-0134) were removed once testcontainers 0.27 pulled
-# astral-tokio-tar 0.6.4 (past the fixed 0.6.2) and dropped rustls-pemfile —
-# exactly the trigger they cited (deny.toml dropped them first).
-
 [[IgnoredVulns]]
 id = "RUSTSEC-2024-0449"
 reason = """

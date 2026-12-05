@@ -1,7 +1,5 @@
-# pnpm workspace — the Node layer of this monorepo exists only for the e2e
-# (Playwright) suite and the lefthook git-hook runner; no production Go code
-# depends on it. A catalog pins shared dependency versions in one place, the
-# way wundernightmare-edge does.
+# Node is used only by Playwright and git hooks; production code is Rust.
+# The catalog pins shared dependency versions.
 packages:
   - e2e
 

@@ -1,5 +1,4 @@
-//! Integration tests for the shared httpx server, driven through the assembled
-//! router via `tower::ServiceExt::oneshot` (no socket bind needed).
+//! Test the assembled router without binding a socket.
 
 use axum::{
     body::{self, Body},

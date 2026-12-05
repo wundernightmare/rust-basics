@@ -1,18 +1,5 @@
-//! `kafka` — shared Kafka producer/consumer for rust-basics services.
-//!
-//! The broker analogue of `crates/valkey`, and the Rust counterpart of the Go
-//! sibling's `libs/kafka`. It wraps `rdkafka` (the maintained librdkafka
-//! binding — vendored and statically built, so the service binary stays
-//! self-contained) behind two thin shapes:
-//!
-//! - [`Producer`] — awaited publishing ([`Producer::publish`]);
-//! - [`Consumer`] — a consumer-group loop ([`Consumer::run`]) that hands each
-//!   record to an async handler and commits only what the handler accepts, so a
-//!   failing handler leaves the record for redelivery (at-least-once).
-//!
-//! Both expose a **synchronous** `httpx::Health`-compatible readiness check
-//! backed by a background metadata probe (the readiness registry runs checks
-//! synchronously, so a periodic probe updates a flag the check just reads).
+//! Awaited Kafka production and at-least-once consumption.
+//! Background metadata probes expose synchronous readiness.
 
 #![allow(
     clippy::must_use_candidate,
@@ -74,8 +61,6 @@ fn readiness(healthy: &Arc<AtomicBool>) -> impl Fn() -> Result<(), String> + Sen
         }
     }
 }
-
-// ── Producer ───────────────────────────────────────────────────────────────────
 
 /// Publishes records to Kafka, awaiting the broker ack per send. Cheap to
 /// [`Clone`] (the underlying producer is reference-counted).
@@ -142,8 +127,6 @@ impl Producer {
         readiness(&self.healthy)
     }
 }
-
-// ── Consumer ───────────────────────────────────────────────────────────────────
 
 /// Drains a consumer group, handing each record to an async handler.
 pub struct Consumer {

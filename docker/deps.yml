@@ -1,23 +1,5 @@
-# Local development dependencies for the data services (tasks + consumer).
-#
-# Services:
-#   valkey     — Valkey 9 (Redis-compatible)   localhost:6379
-#   redpanda   — Redpanda (Kafka API broker)   localhost:9092
-#
-# There is no database here on purpose — this workspace keeps Valkey as the
-# tasks store (no Postgres, unlike the Go sibling).
-#
-# Usage (from the master worktree root):
-#   just infra-up      |  docker compose -f docker/deps.yml up -d
-#   just infra-down    |  docker compose -f docker/deps.yml down -v
-#
-# App config for HOST processes (e.g. `just tasks run`):
-#   TASKS_VALKEY_URL    redis://localhost:6379
-#   TASKS_KAFKA_BROKERS localhost:9092
-#
-# Containers on this network reach the broker at redpanda:29092 (the INTERNAL
-# listener); host processes use the localhost:9092 HOST listener. See
-# docker/stack.yml for the in-network app wiring.
+# Local Valkey and Redpanda for tasks and consumer; start with just infra-up.
+# Host clients use localhost:9092; containers use redpanda:29092.
 
 name: rust-basics-deps
 

@@ -1,5 +1,4 @@
-//! Integration tests for `ResilientHttpClient`, driven against a local axum
-//! mock server whose routes simulate success, 4xx, 5xx, flakiness and slowness.
+//! Exercise responses, retries, and timeouts against a local axum server.
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
