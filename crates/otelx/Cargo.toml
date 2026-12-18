@@ -20,3 +20,8 @@ anyhow.workspace                             = true
 
 [dev-dependencies]
 tokio.workspace = true
+testcontainers.workspace = true
+reqwest.workspace = true
+serde_json.workspace = true
+httpx.workspace = true
+axum.workspace = true

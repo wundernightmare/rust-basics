@@ -1,0 +1,11 @@
+groups:
+  - name: rust-basics
+    rules:
+      - alert: ServiceDown
+        expr: min by (service) (up) == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "A rust-basics scrape target is down"
+          description: "Service {{ $labels.service }} has been unreachable for one minute."

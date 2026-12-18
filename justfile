@@ -191,6 +191,26 @@ stack-down:
     docker compose -f docker/stack.yml down -v
     docker compose -f docker/deps.yml down -v
 
+# Start VictoriaMetrics, VictoriaLogs, VictoriaTraces and Grafana
+obs-up: infra-up
+    #!/usr/bin/env bash
+    set -euo pipefail
+    files=(-f docker/observability.yml)
+    if [[ "$(docker info --format '{{{{.LoggingDriver}}' 2>/dev/null)" != "json-file" ]]; then
+      files+=(-f docker/observability.journald.yml)
+    fi
+    docker compose "${files[@]}" up -d
+    echo "OTLP gRPC http://localhost:4317 · VictoriaMetrics http://localhost:9095"
+    echo "Grafana http://localhost:3000 (admin / admin)"
+
+# Run tasks and consumer with OTLP tracing enabled
+stack-up-otel: obs-up
+    docker compose -f docker/stack.yml -f docker/stack.otel.yml up -d --build
+
+# Stop the observability stack (volumes kept)
+obs-down:
+    docker compose -f docker/observability.yml down
+
 # Build + run every service on the host (logs+pids under .run/)
 up *services:
     ./scripts/host-services-spawn.sh {{services}}

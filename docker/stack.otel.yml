@@ -1,0 +1,14 @@
+# Enable plaintext OTLP/gRPC tracing through the local collector to
+# VictoriaTraces. Run just infra-up && just obs-up && just stack-up-otel, then
+# open Grafana at http://localhost:3000.
+
+services:
+  tasks:
+    environment:
+      TASKS_OTEL_ENABLED: "true"
+      TASKS_OTEL_ENDPOINT: http://otel-collector:4317
+
+  consumer:
+    environment:
+      CONSUMER_OTEL_ENABLED: "true"
+      CONSUMER_OTEL_ENDPOINT: http://otel-collector:4317
