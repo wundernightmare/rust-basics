@@ -161,7 +161,9 @@ just each test
 ```sh
 just infra-up        # valkey :6379 + kafka :9092
 just infra-down      # stop + drop volumes
+just obs-up          # + VictoriaMetrics/Logs/Traces and Grafana
 just stack-up        # deps + build & run the tasks/consumer images
+just stack-up-otel   # the same with OTLP export enabled
 just stack-down      # tear the whole stack down
 ```
 
@@ -238,6 +240,31 @@ just stack-down
 `cc-debian13` base with nothing beyond glibc/libgcc. `docker/deps.yml` runs
 Valkey + Redpanda (the Kafka API broker, dual listeners so both host processes and in-network
 containers reach the broker); `docker/stack.yml` runs the app images against it.
+
+---
+
+## Observability
+
+The optional VictoriaMetrics stack gives one Grafana UI for all three signals:
+
+- **Traces** — apps export OTLP/gRPC to the collector, which tail-samples and
+  forwards to VictoriaTraces on `:10428` (Jaeger-compatible query API).
+- **Metrics** — VictoriaMetrics scrapes the services and Redpanda; vmalert
+  evaluates `docker/observability/rules.yml`.
+- **Logs** — Fluent Bit ships container stdout to VictoriaLogs; `just obs-up`
+  selects Docker's json-file logs or journald automatically. The Grafana
+  datasource links `trace.id` fields to traces for services that emit them.
+
+```sh
+just obs-up          # deps + collector + VictoriaMetrics/Logs/Traces + Grafana
+just stack-up-otel   # the same, with tasks/consumer OTLP export enabled
+# Grafana http://localhost:3000 (admin/admin), VictoriaMetrics :9095
+```
+
+`otelx` uses the OpenTelemetry Rust semantic-conventions crate and declares its
+matching OSS schema URL on every exported resource. The local collector keeps
+everything by default; its file also supports errors, slow and `debug.subject`
+policies plus a configurable baseline percentage.
 
 ---
 

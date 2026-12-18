@@ -1,0 +1,165 @@
+# Optional VictoriaMetrics observability stack. Grafana is the single UI:
+#   traces: apps → OTLP collector → VictoriaTraces :10428
+#   logs: container stdout → Fluent Bit → VictoriaLogs :9428
+#   metrics: VictoriaMetrics :9095, vmalert :8880
+
+name: rust-basics-obs
+
+services:
+  otel-collector:
+    image: ${DOCKER_HUB:-docker.io}/otel/opentelemetry-collector-contrib:0.162.0
+    container_name: rust-basics-otel-collector
+    restart: unless-stopped
+    command: ["--config=/etc/otelcol/config.yaml"]
+    environment:
+      OTEL_TAIL_DECISION_WAIT: ${OTEL_TAIL_DECISION_WAIT:-10s}
+      OTEL_TAIL_NUM_TRACES: ${OTEL_TAIL_NUM_TRACES:-50000}
+      OTEL_TAIL_SLOW_THRESHOLD_MS: ${OTEL_TAIL_SLOW_THRESHOLD_MS:-500}
+      OTEL_TAIL_SAMPLING_PERCENTAGE: ${OTEL_TAIL_SAMPLING_PERCENTAGE:-100}
+    volumes:
+      - ./observability/otel-collector.yml:/etc/otelcol/config.yaml:ro,z
+    ports:
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
+    depends_on:
+      victoria-traces:
+        condition: service_healthy
+    networks: [deps]
+
+  victoria-traces:
+    image: ${DOCKER_HUB:-docker.io}/victoriametrics/victoria-traces:v0.13.0
+    container_name: rust-basics-victoria-traces
+    restart: unless-stopped
+    command:
+      - "-storageDataPath=/victoria-traces-data"
+      - "-otlpGRPCListenAddr=:4317"
+      - "-insert.indexFlushInterval=1s"
+      - "-search.latencyOffset=1s"
+      - "-servicegraph.enableTask=true"
+      - "-retentionPeriod=7d"
+    mem_limit: 512m
+    volumes:
+      - victoria-traces-data:/victoria-traces-data
+    ports:
+      - "127.0.0.1:10428:10428"
+    healthcheck:
+      test: ["CMD", "/victoria-traces-prod", "-healthcheck", "-httpListenAddr=:10428"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [deps]
+
+  victoriametrics:
+    image: ${DOCKER_HUB:-docker.io}/victoriametrics/victoria-metrics:v1.136.0
+    container_name: rust-basics-victoriametrics
+    restart: unless-stopped
+    command:
+      - "-promscrape.config=/etc/vm/scrape.yml"
+      - "-storageDataPath=/victoria-metrics-data"
+      - "-retentionPeriod=7d"
+    volumes:
+      - ./observability/scrape.yml:/etc/vm/scrape.yml:ro,z
+      - victoria-metrics-data:/victoria-metrics-data
+    ports:
+      - "127.0.0.1:9095:8428"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks: [deps]
+
+  vmalert:
+    image: ${DOCKER_HUB:-docker.io}/victoriametrics/vmalert:v1.136.0
+    container_name: rust-basics-vmalert
+    restart: unless-stopped
+    command:
+      - "-datasource.url=http://victoriametrics:8428"
+      - "-remoteWrite.url=http://victoriametrics:8428"
+      - "-remoteRead.url=http://victoriametrics:8428"
+      - "-rule=/etc/vmalert/rules.yml"
+      - "-notifier.blackhole"
+      - "-evaluationInterval=15s"
+    volumes:
+      - ./observability/rules.yml:/etc/vmalert/rules.yml:ro,z
+    ports:
+      - "127.0.0.1:8880:8880"
+    depends_on: [victoriametrics]
+    networks: [deps]
+
+  victoria-logs:
+    image: ${DOCKER_HUB:-docker.io}/victoriametrics/victoria-logs:v1.54.0
+    container_name: rust-basics-victoria-logs
+    restart: unless-stopped
+    command:
+      - "-storageDataPath=/victoria-logs-data"
+      - "-retentionPeriod=7d"
+      - "-retention.maxDiskSpaceUsageBytes=10GiB"
+    mem_limit: 512m
+    volumes:
+      - victoria-logs-data:/victoria-logs-data
+    ports:
+      - "127.0.0.1:9428:9428"
+    healthcheck:
+      test: ["CMD", "/victoria-logs-prod", "-healthcheck", "-httpListenAddr=:9428"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [deps]
+
+  fluent-bit:
+    image: ${DOCKER_HUB:-docker.io}/fluent/fluent-bit:4.0.5
+    container_name: rust-basics-fluent-bit
+    restart: unless-stopped
+    mem_limit: 128m
+    depends_on:
+      victoria-logs:
+        condition: service_healthy
+    security_opt:
+      - label=disable
+    volumes:
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - fluent-bit-state:/fluent-bit/state
+      - ./observability/fluent-bit/fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf:ro,z
+      - ./observability/fluent-bit/output.conf:/fluent-bit/etc/output.conf:ro,z
+      - ./observability/fluent-bit/parsers.conf:/fluent-bit/etc/parsers.conf:ro,z
+      - ./observability/fluent-bit/records.lua:/fluent-bit/etc/records.lua:ro,z
+    networks: [deps]
+
+  grafana:
+    image: ${DOCKER_HUB:-docker.io}/grafana/grafana:13.2.6
+    container_name: rust-basics-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_PLUGINS_PREINSTALL_SYNC: victoriametrics-logs-datasource@0.34.0
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_SNAPSHOTS_EXTERNAL_ENABLED: "false"
+    volumes:
+      - ./observability/grafana-datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro,z
+      - ./observability/grafana-dashboards.yml:/etc/grafana/provisioning/dashboards/provider.yml:ro,z
+      - ./observability/dashboards:/var/lib/grafana/dashboards:ro,z
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on: [victoriametrics, victoria-logs, victoria-traces]
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [deps]
+
+volumes:
+  victoria-metrics-data:
+  victoria-logs-data:
+  victoria-traces-data:
+  grafana-data:
+  fluent-bit-state:
+
+networks:
+  deps:
+    name: rust-basics-deps_default
+    external: true

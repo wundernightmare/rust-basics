@@ -18,6 +18,8 @@ serde_yaml_ng.workspace      = true
 envy.workspace               = true
 anyhow.workspace             = true
 prometheus = { workspace = true, features = ["process"] }
+opentelemetry.workspace = true
+tracing-opentelemetry.workspace = true
 
 [dev-dependencies]
 tokio.workspace    = true

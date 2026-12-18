@@ -1133,6 +1133,7 @@ dependencies = [
  "anyhow",
  "axum",
  "envy",
+ "opentelemetry",
  "prometheus",
  "serde",
  "serde_json",
@@ -1142,6 +1143,7 @@ dependencies = [
  "tower",
  "tower-http 0.7.1",
  "tracing",
+ "tracing-opentelemetry",
  "tracing-subscriber",
 ]
 
@@ -1919,12 +1921,17 @@ name = "otelx"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "axum",
  "envy",
+ "httpx",
  "opentelemetry",
  "opentelemetry-otlp",
  "opentelemetry-semantic-conventions",
  "opentelemetry_sdk",
+ "reqwest",
  "serde",
+ "serde_json",
+ "testcontainers",
  "tokio",
  "tracing",
  "tracing-opentelemetry",

@@ -10,7 +10,8 @@ use axum::{
     Router,
 };
 use serde_json::json;
-use tower_http::trace::TraceLayer;
+use tracing::Instrument as _;
+use tracing_opentelemetry::OpenTelemetrySpanExt as _;
 
 use crate::{Config, Health, Metrics};
 
@@ -61,7 +62,7 @@ impl Server {
             .route_layer(middleware::from_fn(track_metrics))
             .layer(Extension(self.metrics.clone()))
             .layer(Extension(self.health.clone()))
-            .layer(TraceLayer::new_for_http())
+            .route_layer(middleware::from_fn(trace_request))
     }
 
     /// Bind the listener and serve until SIGINT/SIGTERM, then drain in-flight
@@ -112,6 +113,49 @@ async fn ready(Extension(health): Extension<Health>) -> Response {
 
 async fn metrics_handler(Extension(metrics): Extension<Metrics>) -> impl IntoResponse {
     metrics.render()
+}
+
+struct HeaderExtractor<'a>(&'a axum::http::HeaderMap);
+
+impl opentelemetry::propagation::Extractor for HeaderExtractor<'_> {
+    fn get(&self, key: &str) -> Option<&str> {
+        self.0.get(key).and_then(|value| value.to_str().ok())
+    }
+
+    fn keys(&self) -> Vec<&str> {
+        self.0.keys().map(axum::http::HeaderName::as_str).collect()
+    }
+}
+
+async fn trace_request(req: Request, next: Next) -> Response {
+    use opentelemetry::trace::TraceContextExt as _;
+
+    let method = req.method().as_str().to_owned();
+    let route = req
+        .extensions()
+        .get::<MatchedPath>()
+        .map_or_else(|| "unmatched".to_owned(), |path| path.as_str().to_owned());
+    let path = req.uri().path().to_owned();
+    let span = tracing::info_span!(
+        "http.request",
+        "http.request.method" = %method,
+        "http.route" = %route,
+        "url.path" = %path,
+        "http.response.status_code" = tracing::field::Empty,
+    );
+
+    if req.headers().contains_key("traceparent") {
+        let parent = opentelemetry::global::get_text_map_propagator(|propagator| {
+            propagator.extract(&HeaderExtractor(req.headers()))
+        });
+        if parent.span().span_context().is_valid() {
+            let _ = span.set_parent(parent);
+        }
+    }
+
+    let response = next.run(req).instrument(span.clone()).await;
+    span.record("http.response.status_code", response.status().as_u16());
+    response
 }
 
 async fn track_metrics(

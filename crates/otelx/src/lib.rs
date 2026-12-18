@@ -17,7 +17,10 @@ use opentelemetry_otlp::{SpanExporter, WithExportConfig};
 use opentelemetry_sdk::propagation::TraceContextPropagator;
 use opentelemetry_sdk::trace::{Sampler, SdkTracerProvider};
 use opentelemetry_sdk::Resource;
-use opentelemetry_semantic_conventions::resource::{SERVICE_NAME, SERVICE_VERSION};
+use opentelemetry_semantic_conventions::resource::{
+    SERVICE_INSTANCE_ID, SERVICE_NAME, SERVICE_VERSION,
+};
+use opentelemetry_semantic_conventions::SCHEMA_URL;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, Layer};
@@ -75,14 +78,7 @@ pub fn init(cfg: &Config, log_level: &str, log_format: &str) -> anyhow::Result<T
         .with_sampler(Sampler::ParentBased(Box::new(Sampler::TraceIdRatioBased(
             cfg.otel_sampler_ratio,
         ))))
-        .with_resource(
-            Resource::builder()
-                .with_attributes([
-                    KeyValue::new(SERVICE_NAME, cfg.otel_service_name.clone()),
-                    KeyValue::new(SERVICE_VERSION, env!("CARGO_PKG_VERSION")),
-                ])
-                .build(),
-        )
+        .with_resource(resource(cfg))
         .build();
 
     let tracer = provider.tracer("rust-basics");
@@ -100,4 +96,35 @@ pub fn init(cfg: &Config, log_level: &str, log_format: &str) -> anyhow::Result<T
     Ok(TracingGuard {
         provider: Some(provider),
     })
+}
+
+fn resource(cfg: &Config) -> Resource {
+    let instance = std::env::var("HOSTNAME")
+        .ok()
+        .filter(|host| !host.is_empty())
+        .unwrap_or_else(|| format!("pid-{}", std::process::id()));
+
+    Resource::builder_empty()
+        .with_schema_url(Vec::<KeyValue>::new(), SCHEMA_URL)
+        .with_attributes([
+            KeyValue::new(SERVICE_NAME, cfg.otel_service_name.clone()),
+            KeyValue::new(SERVICE_VERSION, env!("CARGO_PKG_VERSION")),
+            KeyValue::new(SERVICE_INSTANCE_ID, instance),
+        ])
+        .build()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resource_declares_the_sdk_semantic_conventions() {
+        let resource = resource(&Config::default());
+        assert_eq!(resource.schema_url(), Some(SCHEMA_URL));
+        match resource.get(&opentelemetry::Key::from_static_str(SERVICE_NAME)) {
+            Some(opentelemetry::Value::String(name)) => assert_eq!(name.as_str(), "service"),
+            other => panic!("unexpected service.name: {other:?}"),
+        }
+    }
 }
