@@ -16,6 +16,7 @@ fn test_config() -> Config {
         shutdown_timeout_secs: 1,
         log_level: "error".to_owned(),
         log_format: "text".to_owned(),
+        ..Config::default()
     }
 }
 
@@ -28,7 +29,7 @@ async fn body_string(resp: axum::response::Response) -> String {
 async fn healthz_is_always_ok() {
     let server = Server::new(test_config());
     let resp = server
-        .router()
+        .admin_router()
         .oneshot(Request::get("/healthz").body(Body::empty()).unwrap())
         .await
         .unwrap();
@@ -43,7 +44,7 @@ async fn readyz_gate_closed_then_open() {
 
     // Gate closed → 503.
     let resp = server
-        .router()
+        .admin_router()
         .oneshot(Request::get("/readyz").body(Body::empty()).unwrap())
         .await
         .unwrap();
@@ -52,7 +53,7 @@ async fn readyz_gate_closed_then_open() {
     // Open the gate → 200.
     server.health.set_ready(true);
     let resp = server
-        .router()
+        .admin_router()
         .oneshot(Request::get("/readyz").body(Body::empty()).unwrap())
         .await
         .unwrap();
@@ -70,7 +71,7 @@ async fn readyz_failing_check_is_degraded() {
     server.health.register("cache", || Ok(()));
 
     let resp = server
-        .router()
+        .admin_router()
         .oneshot(Request::get("/readyz").body(Body::empty()).unwrap())
         .await
         .unwrap();
@@ -93,18 +94,18 @@ async fn metrics_records_requests() {
         .oneshot(Request::get("/ping").body(Body::empty()).unwrap())
         .await
         .unwrap();
-    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(resp.status(), StatusCode::OK, "{}", body_string(resp).await);
 
     // Scrape /metrics (shares the same Metrics registry).
     let resp = server
-        .router()
+        .admin_router()
         .oneshot(Request::get("/metrics").body(Body::empty()).unwrap())
         .await
         .unwrap();
     assert_eq!(resp.status(), StatusCode::OK);
     let body = body_string(resp).await;
     assert!(body.contains("http_requests_total"), "{body}");
-    assert!(body.contains(r#"path="/ping""#), "{body}");
+    assert!(body.contains(r#"route="/ping""#), "{body}");
     assert!(body.contains("http_request_duration_seconds"), "{body}");
 }
 
@@ -124,4 +125,22 @@ fn config_from_env_defaults_and_prefix() {
     assert_eq!(cfg.log_level, "debug");
     std::env::remove_var("HTTPX_TEST_ADDR");
     std::env::remove_var("HTTPX_TEST_LOG_LEVEL");
+}
+
+#[tokio::test]
+async fn worker_without_api_routes_still_has_a_router() {
+    let server = Server::new(test_config());
+    let response = server
+        .router()
+        .oneshot(Request::get("/anything").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+
+    let response = server
+        .admin_router()
+        .oneshot(Request::get("/healthz").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
 }

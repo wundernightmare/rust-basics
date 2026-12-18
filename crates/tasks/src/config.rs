@@ -14,6 +14,8 @@ use serde::Deserialize;
 pub struct Config {
     #[serde(default = "default_addr")]
     pub addr: String,
+    #[serde(default = "default_admin_addr")]
+    pub admin_addr: String,
     #[serde(default = "default_shutdown_secs")]
     pub shutdown_timeout_secs: u64,
     #[serde(default = "default_log_level")]
@@ -43,10 +45,18 @@ pub struct Config {
     pub otel_endpoint: String,
     #[serde(default = "default_ratio")]
     pub otel_sampler_ratio: f64,
+
+    #[serde(flatten)]
+    pub http: httpx::Config,
+    #[serde(flatten)]
+    pub otel: otelx::Config,
 }
 
 fn default_addr() -> String {
     "0.0.0.0:8082".to_owned()
+}
+fn default_admin_addr() -> String {
+    "127.0.0.1:28093".to_owned()
 }
 fn default_shutdown_secs() -> u64 {
     10
@@ -97,9 +107,14 @@ impl Config {
     pub fn httpx(&self) -> httpx::Config {
         httpx::Config {
             addr: self.addr.clone(),
+            admin_addr: self.admin_addr.clone(),
+            service_name: self.otel_service_name.clone(),
+            service_environment: self.otel.otel_environment.clone(),
+            otel_traces_redraw_remote_parent: self.otel.otel_traces_redraw_remote_parent,
             shutdown_timeout_secs: self.shutdown_timeout_secs,
             log_level: self.log_level.clone(),
             log_format: self.log_format.clone(),
+            ..self.http.clone()
         }
     }
 
@@ -129,6 +144,7 @@ impl Config {
             otel_service_name: self.otel_service_name.clone(),
             otel_endpoint: self.otel_endpoint.clone(),
             otel_sampler_ratio: self.otel_sampler_ratio,
+            ..self.otel.clone()
         }
     }
 }

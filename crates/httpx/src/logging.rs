@@ -1,23 +1,32 @@
-use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
+use crate::Config;
 
-/// Initialise the global `tracing` subscriber writing to stdout.
-///
-/// `level` is one of `debug|info|warn|error` (falls back to `info`); `format`
-/// is `text` for human-readable output or anything else for JSON (the default).
-/// The `RUST_LOG` env var, if set, overrides `level`. Calling this more than
-/// once is a no-op (the second init is ignored), which keeps tests safe.
-pub fn init_tracing(level: &str, format: &str) {
-    let filter = EnvFilter::try_from_default_env()
-        .or_else(|_| EnvFilter::try_new(level))
-        .unwrap_or_else(|_| EnvFilter::new("info"));
+/// Install the shared ECS logger for a service without an OTLP exporter.
+/// A second initialization keeps the active subscriber and returns its control.
+pub fn init_tracing(level: &str, format: &str) -> logx::LogControl {
+    logx::init(&logx::Config {
+        level: level.to_owned(),
+        format: format.to_owned(),
+        ..logx::Config::default()
+    })
+}
 
-    let registry = tracing_subscriber::registry().with(filter);
-
-    if format.eq_ignore_ascii_case("text") {
-        let _ = registry.with(tracing_subscriber::fmt::layer()).try_init();
-    } else {
-        let _ = registry
-            .with(tracing_subscriber::fmt::layer().json())
-            .try_init();
+pub(crate) fn log_config(config: &Config) -> logx::Config {
+    logx::Config {
+        service: config.service_name.clone(),
+        environment: config.service_environment.clone(),
+        level: config.log_level.clone(),
+        format: config.log_format.clone(),
+        redact_keys: config
+            .log_redact_keys
+            .split(',')
+            .map(str::trim)
+            .filter(|key| !key.is_empty())
+            .map(str::to_owned)
+            .collect(),
+        sample_initial: config.log_sample_initial,
+        sample_thereafter: config.log_sample_thereafter,
+        sample_tick_ms: config.log_sample_tick_ms,
+        level_max_ttl_secs: config.log_level_max_ttl_secs,
+        ..logx::Config::default()
     }
 }

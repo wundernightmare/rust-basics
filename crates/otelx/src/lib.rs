@@ -1,5 +1,5 @@
-//! Initialize `tracing`, W3C propagation, and optional OTLP export.
-//! Kept separate so dependency-free services do not link OpenTelemetry.
+//! OpenTelemetry tracing, W3C trace-context/baggage propagation and ECS logs.
+//! OTLP export is opt-in; local HTTP tracing still uses the same propagators.
 
 #![allow(
     clippy::must_use_candidate,
@@ -8,94 +8,143 @@
 )]
 
 mod config;
+mod exporter;
+mod sampler;
 
 pub use config::Config;
+pub use sampler::prepare_parent;
 
+use std::time::Duration;
+
+use opentelemetry::propagation::TextMapCompositePropagator;
 use opentelemetry::trace::TracerProvider as _;
 use opentelemetry::KeyValue;
-use opentelemetry_otlp::{SpanExporter, WithExportConfig};
-use opentelemetry_sdk::propagation::TraceContextPropagator;
-use opentelemetry_sdk::trace::{Sampler, SdkTracerProvider};
+use opentelemetry_otlp::{SpanExporter, WithExportConfig, WithTonicConfig};
+use opentelemetry_sdk::propagation::{BaggagePropagator, TraceContextPropagator};
+use opentelemetry_sdk::trace::{BatchConfigBuilder, BatchSpanProcessor, SdkTracerProvider};
 use opentelemetry_sdk::Resource;
 use opentelemetry_semantic_conventions::resource::{
-    SERVICE_INSTANCE_ID, SERVICE_NAME, SERVICE_VERSION,
+    DEPLOYMENT_ENVIRONMENT_NAME, SERVICE_INSTANCE_ID, SERVICE_NAME, SERVICE_VERSION,
 };
 use opentelemetry_semantic_conventions::SCHEMA_URL;
+use tonic::transport::{Certificate, ClientTlsConfig, Identity};
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
-use tracing_subscriber::{EnvFilter, Layer};
+use tracing_subscriber::EnvFilter;
 
-/// Holds the tracer provider so its batch exporter is flushed and shut down on
-/// drop. Keep it alive for the lifetime of the process (bind it in `main`); when
-/// tracing export is disabled it carries nothing.
+use crate::exporter::ThrottledExporter;
+use crate::sampler::EdgeSampler;
+
 pub struct TracingGuard {
     provider: Option<SdkTracerProvider>,
+    shutdown_timeout: Duration,
 }
 
 impl Drop for TracingGuard {
     fn drop(&mut self) {
         if let Some(provider) = self.provider.take() {
-            // Flush buffered spans before exit.
-            let _ = provider.shutdown();
+            if let Err(error) = provider.shutdown_with_timeout(self.shutdown_timeout) {
+                tracing::warn!(error = %error, "OTLP tracer shutdown failed");
+            }
         }
     }
 }
 
-/// Install the global `tracing` subscriber and the W3C trace-context
-/// propagator. `log_level`/`log_format` mirror `httpx::init_tracing`
-/// (`debug|info|warn|error`, `json|text`); when `cfg.otel_enabled` is set, spans
-/// are additionally exported to the OTLP endpoint. Calling this more than once
-/// is a no-op (the second init is ignored), keeping tests safe.
-pub fn init(cfg: &Config, log_level: &str, log_format: &str) -> anyhow::Result<TracingGuard> {
-    opentelemetry::global::set_text_map_propagator(TraceContextPropagator::new());
+/// Install one subscriber for logs and spans. A second initialization leaves
+/// the active subscriber untouched and retains its runtime logging control.
+pub fn init(cfg: &Config, logging: &logx::Config) -> anyhow::Result<TracingGuard> {
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    cfg.validate()?;
+    opentelemetry::global::set_text_map_propagator(TextMapCompositePropagator::new(vec![
+        Box::new(TraceContextPropagator::new()),
+        Box::new(BaggagePropagator::new()),
+    ]));
 
-    let filter = EnvFilter::try_from_default_env()
-        .or_else(|_| EnvFilter::try_new(log_level))
-        .unwrap_or_else(|_| EnvFilter::new("info"));
-
-    let fmt_layer = if log_format.eq_ignore_ascii_case("text") {
-        tracing_subscriber::fmt::layer().boxed()
-    } else {
-        tracing_subscriber::fmt::layer().json().boxed()
-    };
-
-    let registry = tracing_subscriber::registry().with(filter).with(fmt_layer);
-
+    let mut logging = logging.clone();
+    if logging.service == "service" {
+        logging.service.clone_from(&cfg.otel_service_name);
+    }
+    if logging.environment == "development" {
+        logging.environment.clone_from(&cfg.otel_environment);
+    }
+    let (log_layer, log_control) = logx::layer(&logging);
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("trace"));
+    let registry = tracing_subscriber::registry().with(filter).with(log_layer);
     if !cfg.otel_enabled {
-        let _ = registry.try_init();
-        tracing::info!(service = %cfg.otel_service_name, "tracing disabled (propagation only)");
-        return Ok(TracingGuard { provider: None });
+        if registry.try_init().is_ok() {
+            log_control.install();
+        }
+        tracing::info!(service = %cfg.otel_service_name, "tracing export disabled");
+        return Ok(TracingGuard {
+            provider: None,
+            shutdown_timeout: cfg.export_timeout(),
+        });
     }
 
-    let exporter = SpanExporter::builder()
-        .with_tonic()
-        .with_endpoint(&cfg.otel_endpoint)
-        .build()?;
-
-    // The batch processor owns its thread; no runtime argument is needed.
+    let batch = BatchConfigBuilder::default()
+        .with_max_queue_size(cfg.otel_max_queue_size)
+        .with_max_export_batch_size(cfg.otel_max_export_batch_size)
+        .with_scheduled_delay(Duration::from_millis(cfg.otel_batch_delay_ms))
+        .build();
+    let processor = BatchSpanProcessor::builder(ThrottledExporter::new(exporter(cfg)?))
+        .with_batch_config(batch)
+        .build();
     let provider = SdkTracerProvider::builder()
-        .with_batch_exporter(exporter)
-        .with_sampler(Sampler::ParentBased(Box::new(Sampler::TraceIdRatioBased(
+        .with_span_processor(processor)
+        .with_sampler(EdgeSampler::new(
             cfg.otel_sampler_ratio,
-        ))))
+            cfg.otel_traces_redraw_remote_parent,
+        ))
         .with_resource(resource(cfg))
         .build();
-
     let tracer = provider.tracer("rust-basics");
     opentelemetry::global::set_tracer_provider(provider.clone());
-    let _ = registry
+    if registry
         .with(tracing_opentelemetry::layer().with_tracer(tracer))
-        .try_init();
+        .try_init()
+        .is_ok()
+    {
+        log_control.install();
+    }
 
     tracing::info!(
         service = %cfg.otel_service_name,
         endpoint = %cfg.otel_endpoint,
         sampler_ratio = cfg.otel_sampler_ratio,
-        "tracing enabled"
+        "tracing export enabled"
     );
     Ok(TracingGuard {
         provider: Some(provider),
+        shutdown_timeout: cfg.export_timeout(),
     })
+}
+
+fn exporter(cfg: &Config) -> anyhow::Result<SpanExporter> {
+    let mut builder = SpanExporter::builder()
+        .with_tonic()
+        .with_endpoint(&cfg.otel_endpoint)
+        .with_timeout(cfg.export_timeout());
+    let mut tls = ClientTlsConfig::new();
+    if let Some(path) = &cfg.otel_exporter_otlp_ca_file {
+        let pem = std::fs::read(path)
+            .map_err(|error| anyhow::anyhow!("read OTLP CA file {path:?}: {error}"))?;
+        tls = tls.ca_certificate(Certificate::from_pem(pem));
+    }
+    if let (Some(cert), Some(key)) = (
+        &cfg.otel_exporter_otlp_client_cert_file,
+        &cfg.otel_exporter_otlp_client_key_file,
+    ) {
+        let cert = std::fs::read(cert)
+            .map_err(|error| anyhow::anyhow!("read OTLP client certificate {cert:?}: {error}"))?;
+        let key = std::fs::read(key)
+            .map_err(|error| anyhow::anyhow!("read OTLP client key {key:?}: {error}"))?;
+        tls = tls.identity(Identity::from_pem(cert, key));
+    }
+    if cfg.otel_exporter_otlp_ca_file.is_some() || cfg.otel_exporter_otlp_client_cert_file.is_some()
+    {
+        builder = builder.with_tls_config(tls);
+    }
+    Ok(builder.build()?)
 }
 
 fn resource(cfg: &Config) -> Resource {
@@ -103,13 +152,13 @@ fn resource(cfg: &Config) -> Resource {
         .ok()
         .filter(|host| !host.is_empty())
         .unwrap_or_else(|| format!("pid-{}", std::process::id()));
-
     Resource::builder_empty()
         .with_schema_url(Vec::<KeyValue>::new(), SCHEMA_URL)
         .with_attributes([
             KeyValue::new(SERVICE_NAME, cfg.otel_service_name.clone()),
             KeyValue::new(SERVICE_VERSION, env!("CARGO_PKG_VERSION")),
             KeyValue::new(SERVICE_INSTANCE_ID, instance),
+            KeyValue::new(DEPLOYMENT_ENVIRONMENT_NAME, cfg.otel_environment.clone()),
         ])
         .build()
 }
@@ -126,5 +175,10 @@ mod tests {
             Some(opentelemetry::Value::String(name)) => assert_eq!(name.as_str(), "service"),
             other => panic!("unexpected service.name: {other:?}"),
         }
+        assert!(resource
+            .get(&opentelemetry::Key::from_static_str(
+                DEPLOYMENT_ENVIRONMENT_NAME
+            ))
+            .is_some());
     }
 }

@@ -1,15 +1,25 @@
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
+use std::time::Duration;
 
-/// A single readiness probe: returns `Ok(())` when the dependency it guards is
-/// healthy, or `Err(reason)` when it is not.
 pub type CheckFn = Arc<dyn Fn() -> Result<(), String> + Send + Sync>;
 
-/// Tracks liveness and readiness. Liveness ("am I running?") is a flat 200 once
-/// the process is up. Readiness ("can I serve traffic?") runs every registered
-/// check and also honours an explicit ready flag the server flips during
-/// startup and graceful shutdown. Cheap to [`Clone`] — all state is shared.
+#[derive(Clone)]
+struct Check {
+    probe: CheckFn,
+    optional: bool,
+}
+
+#[derive(Clone, Default)]
+pub struct HealthSnapshot {
+    pub ok: bool,
+    pub degraded: bool,
+    pub checks: BTreeMap<String, String>,
+}
+
+/// Liveness and cached readiness. Registered synchronous checks run at startup
+/// and in the background; the request path only reads the published snapshot.
 #[derive(Clone, Default)]
 pub struct Health {
     inner: Arc<Inner>,
@@ -18,22 +28,32 @@ pub struct Health {
 #[derive(Default)]
 struct Inner {
     ready: AtomicBool,
-    checks: RwLock<BTreeMap<String, CheckFn>>,
+    checks: RwLock<BTreeMap<String, Check>>,
+    snapshot: RwLock<HealthSnapshot>,
 }
 
 impl Health {
-    /// An empty registry with the readiness gate closed (reports 503 until
-    /// [`Health::set_ready`] opens it).
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Add (or replace) a named readiness check.
-    ///
-    /// # Panics
-    /// Panics only if the internal lock is poisoned (another thread panicked
-    /// while holding it) — not reachable in normal operation.
+    /// Register a critical check and evaluate it once before returning.
     pub fn register<F>(&self, name: &str, check: F)
+    where
+        F: Fn() -> Result<(), String> + Send + Sync + 'static,
+    {
+        self.register_inner(name, check, false);
+    }
+
+    /// An optional dependency degrades the response without closing readiness.
+    pub fn register_optional<F>(&self, name: &str, check: F)
+    where
+        F: Fn() -> Result<(), String> + Send + Sync + 'static,
+    {
+        self.register_inner(name, check, true);
+    }
+
+    fn register_inner<F>(&self, name: &str, check: F, optional: bool)
     where
         F: Fn() -> Result<(), String> + Send + Sync + 'static,
     {
@@ -41,41 +61,97 @@ impl Health {
             .checks
             .write()
             .expect("health lock not poisoned")
-            .insert(name.to_owned(), Arc::new(check));
+            .insert(
+                name.to_owned(),
+                Check {
+                    probe: Arc::new(check),
+                    optional,
+                },
+            );
+        self.refresh();
     }
 
-    /// Flip the readiness gate. The server sets it `true` once listening and
-    /// `false` at the start of shutdown so load balancers drain cleanly.
     pub fn set_ready(&self, ready: bool) {
-        self.inner.ready.store(ready, Ordering::SeqCst);
+        if ready {
+            self.refresh();
+        }
+        self.inner.ready.store(ready, Ordering::Release);
     }
 
-    /// Whether the readiness gate is currently open.
     pub fn is_ready(&self) -> bool {
-        self.inner.ready.load(Ordering::SeqCst)
+        self.inner.ready.load(Ordering::Acquire)
     }
 
-    /// Run every registered check. Returns `(all_ok, per_check_results)` with a
-    /// deterministic (sorted) result map.
+    /// Evaluate checks now. Use this at startup or from a background probe;
+    /// readiness handlers use [`Health::snapshot`] instead.
+    pub fn run_checks(&self) -> (bool, BTreeMap<String, String>) {
+        let snapshot = self.refresh();
+        (snapshot.ok, snapshot.checks)
+    }
+
+    /// Read the last published checks without running dependency probes.
     ///
     /// # Panics
-    /// Panics only if the internal lock is poisoned (another thread panicked
-    /// while holding it) — not reachable in normal operation.
-    pub fn run_checks(&self) -> (bool, BTreeMap<String, String>) {
-        let checks = self.inner.checks.read().expect("health lock not poisoned");
-        let mut all_ok = true;
-        let mut results = BTreeMap::new();
-        for (name, check) in checks.iter() {
-            match check() {
+    /// Panics if another thread panicked while holding the health lock.
+    pub fn snapshot(&self) -> HealthSnapshot {
+        self.inner
+            .snapshot
+            .read()
+            .expect("health lock not poisoned")
+            .clone()
+    }
+
+    pub(crate) fn start(
+        self,
+        interval: Duration,
+        mut shutdown: tokio::sync::watch::Receiver<bool>,
+    ) {
+        tokio::spawn(async move {
+            let mut ticker = tokio::time::interval(interval);
+            ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                tokio::select! {
+                    _ = ticker.tick() => {
+                        self.refresh();
+                    }
+                    changed = shutdown.changed() => {
+                        if changed.is_err() || *shutdown.borrow() {
+                            break;
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    fn refresh(&self) -> HealthSnapshot {
+        let checks = self
+            .inner
+            .checks
+            .read()
+            .expect("health lock not poisoned")
+            .clone();
+        let mut snapshot = HealthSnapshot {
+            ok: true,
+            ..HealthSnapshot::default()
+        };
+        for (name, check) in checks {
+            match (check.probe)() {
                 Ok(()) => {
-                    results.insert(name.clone(), "ok".to_owned());
+                    snapshot.checks.insert(name, "ok".to_owned());
                 }
                 Err(reason) => {
-                    all_ok = false;
-                    results.insert(name.clone(), reason);
+                    snapshot.ok &= check.optional;
+                    snapshot.degraded = true;
+                    snapshot.checks.insert(name, reason);
                 }
             }
         }
-        (all_ok, results)
+        *self
+            .inner
+            .snapshot
+            .write()
+            .expect("health lock not poisoned") = snapshot.clone();
+        snapshot
     }
 }

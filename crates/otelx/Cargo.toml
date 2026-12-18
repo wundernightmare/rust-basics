@@ -14,6 +14,10 @@ opentelemetry-semantic-conventions.workspace = true
 tracing-opentelemetry.workspace              = true
 tracing.workspace                            = true
 tracing-subscriber.workspace                 = true
+logx.workspace                               = true
+tonic.workspace                              = true
+rustls.workspace                             = true
+uuid.workspace                               = true
 serde.workspace                              = true
 envy.workspace                               = true
 anyhow.workspace                             = true
@@ -25,3 +29,8 @@ reqwest.workspace = true
 serde_json.workspace = true
 httpx.workspace = true
 axum.workspace = true
+opentelemetry-proto = { version = "0.33", default-features = false, features = ["gen-tonic", "trace"] }
+rcgen = "0.14"
+tokio-stream = { version = "0.1", features = ["net"] }
+tonic-prost = "0.14"
+tempfile.workspace = true

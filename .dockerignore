@@ -1,0 +1,13 @@
+target/
+**/target/
+.git/
+.bare/
+.run/
+**/node_modules/
+e2e/test-results/
+e2e/playwright-report/
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+**/*.log
+sbom-*.json

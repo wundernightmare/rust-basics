@@ -6,7 +6,7 @@ use consumer::{Config, Worker};
 async fn main() -> anyhow::Result<()> {
     let cfg = Config::from_env()?;
 
-    let _tracing = otelx::init(&cfg.otelx(), &cfg.log_level, &cfg.log_format)?;
+    let _tracing = otelx::init(&cfg.otelx(), &cfg.httpx().log_config())?;
     tracing::info!(
         addr = %cfg.addr,
         topic = %cfg.kafka_topic,

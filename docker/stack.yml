@@ -16,8 +16,11 @@ services:
       TASKS_KAFKA_BROKERS: redpanda:29092
       TASKS_KAFKA_TOPIC: tasks.events
       TASKS_LOG_FORMAT: json
+      TASKS_ADMIN_ADDR: "0.0.0.0:9090"
+      TASKS_ADMIN_INSECURE: "true"
     ports:
       - "8082:8082"
+      - "127.0.0.1:28093:9090"
     networks:
       - deps
 
@@ -34,8 +37,11 @@ services:
       CONSUMER_KAFKA_TOPIC: tasks.events
       CONSUMER_KAFKA_GROUP: tasks-consumer
       CONSUMER_LOG_FORMAT: json
+      CONSUMER_ADMIN_ADDR: "0.0.0.0:9090"
+      CONSUMER_ADMIN_INSECURE: "true"
     ports:
       - "8083:8083"
+      - "127.0.0.1:28094:9090"
     networks:
       - deps
 

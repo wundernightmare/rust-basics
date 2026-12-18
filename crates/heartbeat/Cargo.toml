@@ -12,10 +12,10 @@ path = "src/main.rs"
 
 [dependencies]
 httpx.workspace            = true
+logx.workspace             = true
 resilient-client.workspace = true
 tokio.workspace            = true
 prometheus.workspace       = true
 serde.workspace            = true
-envy.workspace             = true
 anyhow.workspace           = true
 tracing.workspace          = true

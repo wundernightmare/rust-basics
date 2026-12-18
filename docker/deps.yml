@@ -1,5 +1,6 @@
 # Local Valkey and Redpanda for tasks and consumer; start with just infra-up.
-# Host clients use localhost:9092; containers use redpanda:29092.
+# Host clients use localhost:${RUST_BASICS_KAFKA_PORT:-9092}; containers use redpanda:29092.
+# Optional alternate host ports: RUST_BASICS_VALKEY_PORT / RUST_BASICS_KAFKA_PORT.
 
 name: rust-basics-deps
 
@@ -10,7 +11,7 @@ services:
     restart: unless-stopped
     command: ["valkey-server", "--save", "60", "1", "--loglevel", "notice"]
     ports:
-      - "6379:6379"
+      - "${RUST_BASICS_VALKEY_PORT:-6379}:6379"
     volumes:
       - valkey_data:/data
     healthcheck:
@@ -37,7 +38,7 @@ services:
       - --kafka-addr
       - INTERNAL://0.0.0.0:29092,HOST://0.0.0.0:9092
       - --advertise-kafka-addr
-      - INTERNAL://redpanda:29092,HOST://localhost:9092
+      - INTERNAL://redpanda:29092,HOST://localhost:${RUST_BASICS_KAFKA_PORT:-9092}
       - --rpc-addr
       - 0.0.0.0:33145
       - --advertise-rpc-addr
@@ -47,7 +48,7 @@ services:
       - --reserve-memory=0M
       - --overprovisioned
     ports:
-      - "9092:9092" # host → HOST listener (advertised as localhost:9092)
+      - "${RUST_BASICS_KAFKA_PORT:-9092}:9092" # host → HOST listener
     volumes:
       - redpanda_data:/var/lib/redpanda/data
     healthcheck:

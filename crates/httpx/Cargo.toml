@@ -20,8 +20,12 @@ anyhow.workspace             = true
 prometheus = { workspace = true, features = ["process"] }
 opentelemetry.workspace = true
 tracing-opentelemetry.workspace = true
+logx.workspace               = true
+otelx.workspace              = true
+uuid.workspace               = true
 
 [dev-dependencies]
+opentelemetry_sdk = { workspace = true, features = ["testing"] }
 tokio.workspace    = true
 tower.workspace    = true
 tempfile.workspace = true

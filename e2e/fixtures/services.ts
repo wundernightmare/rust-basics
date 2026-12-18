@@ -20,13 +20,17 @@ export const SERVICES: ServiceSpec[] = [
   {
     name: "ping",
     bin: path.join(TARGET, "ping"),
-    healthUrl: "http://localhost:8080/healthz",
-    env: { PING_ADDR: "0.0.0.0:8080", PING_LOG_LEVEL: "warn" },
+    healthUrl: "http://localhost:28091/healthz",
+    env: {
+      PING_ADDR: "0.0.0.0:8080",
+      PING_ADMIN_ADDR: "127.0.0.1:28091",
+      PING_LOG_LEVEL: "warn",
+    },
   },
   {
     name: "heartbeat",
     bin: path.join(TARGET, "heartbeat"),
-    healthUrl: "http://localhost:8081/healthz",
+    healthUrl: "http://localhost:28092/healthz",
     // Fast tick so the heartbeat_beats_total assertion doesn't wait long.
     // Point the resilient-client upstream check at the ping service so the
     // heartbeat_upstream_checks_total metric exercises that integration.
@@ -34,7 +38,8 @@ export const SERVICES: ServiceSpec[] = [
       HEARTBEAT_ADDR: "0.0.0.0:8081",
       HEARTBEAT_INTERVAL_MS: "200",
       HEARTBEAT_LOG_LEVEL: "warn",
-      HEARTBEAT_UPSTREAM_URL: "http://localhost:8080/healthz",
+      HEARTBEAT_ADMIN_ADDR: "127.0.0.1:28092",
+      HEARTBEAT_UPSTREAM_URL: "http://localhost:28091/healthz",
     },
   },
   ...(WITH_DEPS
@@ -42,14 +47,22 @@ export const SERVICES: ServiceSpec[] = [
         {
           name: "tasks",
           bin: path.join(TARGET, "tasks"),
-          healthUrl: "http://localhost:8082/readyz",
-          env: { TASKS_ADDR: "0.0.0.0:8082", TASKS_LOG_LEVEL: "warn" },
+          healthUrl: "http://localhost:28093/readyz",
+          env: {
+            TASKS_ADDR: "0.0.0.0:8082",
+            TASKS_ADMIN_ADDR: "127.0.0.1:28093",
+            TASKS_LOG_LEVEL: "warn",
+          },
         },
         {
           name: "consumer",
           bin: path.join(TARGET, "consumer"),
-          healthUrl: "http://localhost:8083/readyz",
-          env: { CONSUMER_ADDR: "0.0.0.0:8083", CONSUMER_LOG_LEVEL: "warn" },
+          healthUrl: "http://localhost:28094/readyz",
+          env: {
+            CONSUMER_ADDR: "0.0.0.0:8083",
+            CONSUMER_ADMIN_ADDR: "127.0.0.1:28094",
+            CONSUMER_LOG_LEVEL: "warn",
+          },
         },
       ]
     : []),

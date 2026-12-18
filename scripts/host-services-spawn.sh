@@ -9,8 +9,8 @@ mkdir -p "$RUN_DIR"
 
 # service : health-url
 declare -A HEALTH=(
-  [ping]="http://localhost:8080/healthz"
-  [heartbeat]="http://localhost:8081/healthz"
+  [ping]="http://localhost:28091/healthz"
+  [heartbeat]="http://localhost:28092/healthz"
 )
 ALL_SERVICES=(ping heartbeat)
 
@@ -62,7 +62,7 @@ log "cargo build --release"
 : > "$RUN_DIR/env.sh"
 for svc in "${services[@]}"; do
   log "start $svc"
-  ( cd "$ROOT" && "$ROOT/target/release/$svc" ) > "$RUN_DIR/$svc.log" 2>&1 &
+  ( cd "$ROOT" && PING_ADMIN_ADDR=127.0.0.1:28091 HEARTBEAT_ADMIN_ADDR=127.0.0.1:28092 "$ROOT/target/release/$svc" ) > "$RUN_DIR/$svc.log" 2>&1 &
   echo $! > "$RUN_DIR/$svc.pid"
 
   wait_for_health "${HEALTH[$svc]}" "$svc"
@@ -72,13 +72,15 @@ done
 cat >> "$RUN_DIR/env.sh" <<'EOF'
 export PING_URL=http://localhost:8080
 export HEARTBEAT_URL=http://localhost:8081
+export PING_ADMIN_URL=http://localhost:28091
+export HEARTBEAT_ADMIN_URL=http://localhost:28092
 EOF
 
 cat <<EOF
 
 ✓ services up. Logs + pids under .run/
   curl -s localhost:8080/ping
-  curl -s localhost:8081/metrics | grep heartbeat
+  curl -s localhost:28092/metrics | grep heartbeat
   source .run/env.sh          # PING_URL / HEARTBEAT_URL
   just down                   # stop everything
 EOF

@@ -18,5 +18,7 @@ just e2e-report
 ```
 
 To target an existing stack, override `PING_URL`, `HEARTBEAT_URL`, `TASKS_URL`,
-and `CONSUMER_URL`. Tests cover service endpoints, metrics, tasks CRUD and error
-responses, and event consumption. Fast prechecks are tagged `@smoke`.
+and `CONSUMER_URL` for the API. Operations use `PING_ADMIN_URL`,
+`HEARTBEAT_ADMIN_URL`, `TASKS_ADMIN_URL` and `CONSUMER_ADMIN_URL`
+(default `28091`–`28094`). Tests cover service endpoints, metrics, tasks CRUD and
+error responses, and event consumption. Fast prechecks are tagged `@smoke`.
