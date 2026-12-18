@@ -25,14 +25,15 @@ cache (see [Worktrees](#worktrees-multi-branch-dev)), exactly like wundernightma
 
 | Crate                         | Kind         | Port(s)                   | One-liner                                                                                         |
 | ----------------------------- | ------------ | ------------------------- | ------------------------------------------------------------------------------------------------- |
-| [`ping`](crates/ping)             | HTTP service | `:8080`                   | axum ping/pong service (`?msg=` echo, `/version`); rate-limited + optional `/secure`.             |
-| [`heartbeat`](crates/heartbeat)   | Worker       | `:8081` (health/metrics)  | tokio ticker worker — bumps `heartbeat_beats_total` each interval; optional upstream health check. |
+| [`ping`](crates/ping)             | HTTP service | `:8080`, admin `:28091`   | axum ping/pong service (`?msg=` echo, `/version`); rate-limited + optional `/secure`.             |
+| [`heartbeat`](crates/heartbeat)   | Worker       | `:8081`, admin `:28092`   | tokio ticker worker — bumps `heartbeat_beats_total` each interval; optional upstream health check. |
 | [`httpx`](crates/httpx)           | Library      | —                         | Shared axum scaffolding: server + tracing, Prometheus metrics, health, graceful shutdown, config. |
+| [`logx`](crates/logx)             | Library      | —                         | ECS JSON/text logs, bounded sampling, recursive redaction and runtime levels. |
 | [`resilient-client`](crates/resilient-client) | Library | —              | Policy-per-target HTTP client: GCRA rate limiting, circuit breaking, jittered retry, timeouts.    |
 | [`ratelimit`](crates/ratelimit)   | Library      | —                         | Keyed GCRA rate limiter (`governor`); `check` (reject) + `until_ready` (throttle).                |
 | [`secrets`](crates/secrets)       | Library      | —                         | AES-256-GCM seal/open, auto-redacting `SecretString`, lock-free secret cache, constant-time compare. |
-| [`tasks`](crates/tasks)           | HTTP service | `:8082`                   | Tasks CRUD over **Valkey + Kafka**, traced, with `problem+json` errors. Publishes `task.created`.  |
-| [`consumer`](crates/consumer)     | Worker       | `:8083` (health/metrics)  | Kafka consumer draining `tasks.events`; bumps `consumer_tasks_consumed_total`.                     |
+| [`tasks`](crates/tasks)           | HTTP service | `:8082`, admin `:28093`   | Tasks CRUD over **Valkey + Kafka**, traced, with `problem+json` errors. Publishes `task.created`.  |
+| [`consumer`](crates/consumer)     | Worker       | `:8083`, admin `:28094`   | Kafka consumer draining `tasks.events`; bumps `consumer_tasks_consumed_total`.                     |
 | [`valkey`](crates/valkey)         | Library      | —                         | Valkey cache (`redis`-rs against a Valkey server): typed/JSON get/set/del, set index, readiness probe. |
 | [`kafka`](crates/kafka)           | Library      | —                         | Kafka producer + consumer (`rdkafka`): awaited publish, at-least-once consumer-group loop, readiness. |
 | [`otelx`](crates/otelx)           | Library      | —                         | OpenTelemetry tracing: OTLP exporter + `tracing` subscriber, W3C propagation (opt-in).             |
@@ -40,7 +41,9 @@ cache (see [Worktrees](#worktrees-multi-branch-dev)), exactly like wundernightma
 The dependency graph: every service → `httpx`; `ping` → `ratelimit` + `secrets`;
 `heartbeat` → `resilient-client`; `tasks` → `valkey` + `kafka` + `otelx`;
 `consumer` → `kafka` + `otelx`. Every service reuses `httpx` for its `/healthz`,
-`/readyz` and `/metrics` surface, so a worker is as observable as a server.
+`/readyz` and `/metrics` surface on the separate admin listener, so a worker is
+as observable as a server. `ping` uses admin port `28091`; all four host runners
+use `28091`–`28094` in service order.
 `ping`/`heartbeat` stay dependency-free; `tasks`/`consumer` need the backing
 services from [`docker/deps.yml`](docker/deps.yml) (`just infra-up`).
 
@@ -71,6 +74,7 @@ rust-basics/                ← bare-repo CONTAINER (.bare + .git + .cargo/confi
     ├── justfile            ← workspace task runner (delegation + `each`)
     ├── mise.toml           ← pinned tools (rust, sccache, node, k6, AppSec)
     ├── deny.toml           ← cargo-deny config
+    ├── crates/logx/        ← ECS logging, sampling, redaction, runtime levels
     ├── crates/httpx/       ← shared HTTP scaffolding (+ problem+json, YAML config)
     ├── crates/ping/        ← HTTP service crate (+ Dockerfile)
     ├── crates/heartbeat/   ← worker crate (+ Dockerfile)
@@ -97,7 +101,7 @@ just ci                        # fmt-check → clippy → test
 
 just up                        # ping :8080 + heartbeat :8081 on the host
 curl -s localhost:8080/ping
-curl -s localhost:8081/metrics | grep heartbeat_beats_total
+curl -s localhost:28092/metrics | grep heartbeat_beats_total
 just down
 
 # data-services vertical (Valkey + Kafka):
@@ -105,7 +109,7 @@ just infra-up                  # docker compose deps (valkey + kafka)
 just tasks run &               # tasks :8082
 just consumer run &            # consumer :8083
 curl -s -XPOST localhost:8082/tasks -d '{"title":"hello"}'
-curl -s localhost:8083/metrics | grep consumer_tasks_consumed_total
+curl -s localhost:28094/metrics | grep consumer_tasks_consumed_total
 #   …or run it all in containers:  just stack-up
 
 just e2e                       # Playwright, dependency-free services
@@ -160,6 +164,9 @@ just each test
 
 ```sh
 just infra-up        # valkey :6379 + kafka :9092
+# Alternate host ports when another local stack uses the defaults:
+# RUST_BASICS_VALKEY_PORT=16379 RUST_BASICS_KAFKA_PORT=19099 GRAFANA_PORT=13000 just stack-up-otel
+# For host-run tasks/consumer also set *_KAFKA_BROKERS=localhost:19099.
 just infra-down      # stop + drop volumes
 just obs-up          # + VictoriaMetrics/Logs/Traces and Grafana
 just stack-up        # deps + build & run the tasks/consumer images
@@ -262,9 +269,46 @@ just stack-up-otel   # the same, with tasks/consumer OTLP export enabled
 ```
 
 `otelx` uses the OpenTelemetry Rust semantic-conventions crate and declares its
-matching OSS schema URL on every exported resource. The local collector keeps
-everything by default; its file also supports errors, slow and `debug.subject`
-policies plus a configurable baseline percentage.
+matching OSS schema URL on every exported resource. W3C trace context and
+baggage are enabled together. Untrusted remote parents keep their trace ID but
+get a fresh local sampling decision and lose tracestate when
+`*_OTEL_TRACES_REDRAW_REMOTE_PARENT=true` (the default). A remote `dbg=1` mark
+is trusted only with `*_DEBUG_TRACE_TRUST_REMOTE=true`; local debug requires
+`*_DEBUG_TRACE_TOKEN` in `x-debug-trace`. HTTPS, a custom CA and mutual TLS are
+configured with `*_OTEL_EXPORTER_OTLP_CA_FILE`,
+`*_OTEL_EXPORTER_OTLP_CLIENT_CERT_FILE` and
+`*_OTEL_EXPORTER_OTLP_CLIENT_KEY_FILE` (certificate and key together). Export,
+batch delay and queue bounds use `*_OTEL_EXPORT_TIMEOUT_SECS`,
+`*_OTEL_BATCH_DELAY_MS`, `*_OTEL_MAX_QUEUE_SIZE` and
+`*_OTEL_MAX_EXPORT_BATCH_SIZE`. The guard flushes with a bounded timeout.
+
+`logx` emits ECS 8.11 JSON (or text) with service metadata and trace/span/request
+IDs. Debug/info are sampled per level and message: the first
+`*_LOG_SAMPLE_INITIAL` each `*_LOG_SAMPLE_TICK_MS`, then every
+`*_LOG_SAMPLE_THEREAFTER`; warn/error and authenticated debug requests always
+pass. `log_dropped_total{level}` counts drops. Structured values passed as
+`?logx::json(&value)` are recursively redacted, including credentials inside
+URLs; `*_LOG_REDACT_KEYS` adds case-insensitive field names. Nested logs should
+use this JSON adapter rather than arbitrary `Debug` output.
+
+Operational endpoints live on `*_ADMIN_ADDR`; `*_ADMIN_TOKEN` is required away
+from loopback unless `*_ADMIN_INSECURE=true` is set explicitly. The local
+compose uses that override on `0.0.0.0:9090` and publishes tasks/consumer admin
+ports on loopback `28093`/`28094`. `GET/PUT/DELETE /admin/log-level` reads,
+temporarily changes and resets the level; TTL is capped by
+`*_LOG_LEVEL_MAX_TTL_SECS`. Readiness is refreshed every
+`*_HEALTH_CHECK_INTERVAL_MS`, never by a probe request. The API request budget
+is `*_REQUEST_TIMEOUT_MS` (30s default), with
+`*_REQUEST_TIMEOUT_MIN_MS` limiting client reductions through
+`x-request-timeout-ms`; handlers read the remaining time from `RequestBudget`.
+
+HTTP metrics use `http_requests_total{method,route,status}` and
+`http_request_duration_seconds{method,route}` plus `http_requests_in_flight`.
+Only route templates and standard methods are labels; others become
+`unmatched`/`_OTHER`. Raw paths and status never become latency labels.
+
+The local collector keeps everything by default; its file also supports errors,
+slow and `debug.subject` policies plus a configurable baseline percentage.
 
 ---
 

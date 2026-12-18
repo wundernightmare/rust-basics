@@ -18,7 +18,6 @@ tokio.workspace      = true
 prometheus.workspace = true
 serde.workspace      = true
 serde_json.workspace = true
-envy.workspace       = true
 anyhow.workspace     = true
 tracing.workspace    = true
 
@@ -28,3 +27,4 @@ prometheus.workspace             = true
 serde_json.workspace             = true
 testcontainers.workspace         = true
 testcontainers-modules.workspace = true
+temp-env = "0.3"

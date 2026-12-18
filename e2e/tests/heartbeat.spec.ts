@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-import { HEARTBEAT_URL } from "../helpers/env";
+import { HEARTBEAT_ADMIN_URL } from "../helpers/env";
 
 /** Pull the heartbeat_beats_total counter value out of the Prometheus text. */
 async function readBeats(request: import("@playwright/test").APIRequestContext): Promise<number> {
-  const res = await request.get(`${HEARTBEAT_URL}/metrics`);
+  const res = await request.get(`${HEARTBEAT_ADMIN_URL}/metrics`);
   expect(res.status()).toBe(200);
   const line = (await res.text()).split("\n").find((l) => l.startsWith("heartbeat_beats_total"));
   expect(line, "heartbeat_beats_total present").toBeTruthy();
@@ -22,7 +22,7 @@ test.describe("heartbeat worker", () => {
 
   test("records successful upstream checks via resilient-client", async ({ request }) => {
     await new Promise((r) => setTimeout(r, 700)); // let a few checks happen
-    const body = await (await request.get(`${HEARTBEAT_URL}/metrics`)).text();
+    const body = await (await request.get(`${HEARTBEAT_ADMIN_URL}/metrics`)).text();
     const okLine = body
       .split("\n")
       .find((l) => l.startsWith('heartbeat_upstream_checks_total{result="ok"}'));

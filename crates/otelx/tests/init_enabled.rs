@@ -20,8 +20,9 @@ async fn init_enabled_exports_and_shuts_down_without_collector() {
         otel_service_name: "otelx-test".to_owned(),
         otel_endpoint: dead_endpoint(),
         otel_sampler_ratio: 1.0,
+        ..Config::default()
     };
-    let guard = otelx::init(&cfg, "info", "json").expect("init with OTLP exporter");
+    let guard = otelx::init(&cfg, &logx::Config::default()).expect("init with OTLP exporter");
 
     tracing::info_span!("otelx-test-span").in_scope(|| tracing::info!("inside span"));
 

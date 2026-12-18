@@ -1,0 +1,42 @@
+# logx justfile
+# Usage: just <recipe> | just --list
+
+default:
+    @just --list --unsorted
+
+check:
+    cargo check --all-targets
+
+build:
+    cargo build
+
+test *args:
+    cargo test {{args}}
+
+test-verbose:
+    cargo test -- --nocapture
+
+test-filter FILTER:
+    cargo test {{FILTER}}
+
+lint:
+    cargo clippy --all-targets \
+      -- -D warnings -D clippy::pedantic -D clippy::perf -D clippy::suspicious
+
+lint-fix:
+    cargo clippy --all-targets --fix --allow-dirty
+
+fmt:
+    cargo fmt
+
+fmt-check:
+    cargo fmt -- --check
+
+doc:
+    cargo doc --no-deps --open
+
+doc-check:
+    RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
+
+ci: fmt-check lint test
+    @echo "CI passed"

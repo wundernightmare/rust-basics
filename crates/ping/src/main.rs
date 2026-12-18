@@ -7,8 +7,9 @@ use secrets::SecretString;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let cfg = httpx::Config::from_env("PING_")?;
-    httpx::init_tracing(&cfg.log_level, &cfg.log_format);
+    let mut cfg = httpx::Config::from_env("PING_")?;
+    "ping".clone_into(&mut cfg.service_name);
+    logx::init(&cfg.log_config());
 
     let opts = Options {
         rate_limit_rps: std::env::var("PING_RATE_LIMIT_RPS")

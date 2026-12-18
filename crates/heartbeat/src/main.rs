@@ -5,7 +5,7 @@ use heartbeat::{Config, Worker};
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let cfg = Config::from_env()?;
-    httpx::init_tracing(&cfg.log_level, &cfg.log_format);
+    logx::init(&cfg.httpx().log_config());
     tracing::info!(
         addr = %cfg.addr,
         interval_ms = cfg.interval_ms,

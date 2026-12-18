@@ -8,7 +8,7 @@ use serde::Deserialize;
 ///
 /// | Variable                          | Default        | Meaning                       |
 /// | --------------------------------- | -------------- | ----------------------------- |
-/// | `HEARTBEAT_ADDR`                  | `0.0.0.0:8081` | health/metrics listen address |
+/// | `HEARTBEAT_ADDR`                  | `0.0.0.0:8081` | API listener (operations use `HEARTBEAT_ADMIN_ADDR`) |
 /// | `HEARTBEAT_SHUTDOWN_TIMEOUT_SECS` | `10`           | graceful-shutdown budget      |
 /// | `HEARTBEAT_LOG_LEVEL`             | `info`         | log level                     |
 /// | `HEARTBEAT_LOG_FORMAT`            | `json`         | `json` or `text`              |
@@ -17,6 +17,8 @@ use serde::Deserialize;
 pub struct Config {
     #[serde(default = "default_addr")]
     pub addr: String,
+    #[serde(default = "default_admin_addr")]
+    pub admin_addr: String,
     #[serde(default = "default_shutdown_secs")]
     pub shutdown_timeout_secs: u64,
     #[serde(default = "default_log_level")]
@@ -29,10 +31,16 @@ pub struct Config {
     /// (`HEARTBEAT_UPSTREAM_URL`). Unset ⇒ no upstream check.
     #[serde(default)]
     pub upstream_url: Option<String>,
+
+    #[serde(flatten)]
+    pub http: httpx::Config,
 }
 
 fn default_addr() -> String {
     "0.0.0.0:8081".to_owned()
+}
+fn default_admin_addr() -> String {
+    "127.0.0.1:28092".to_owned()
 }
 fn default_shutdown_secs() -> u64 {
     10
@@ -49,17 +57,20 @@ fn default_interval_ms() -> u64 {
 
 impl Config {
     /// Parse from `HEARTBEAT_`-prefixed environment variables.
-    pub fn from_env() -> Result<Self, envy::Error> {
-        envy::prefixed("HEARTBEAT_").from_env::<Self>()
+    pub fn from_env() -> anyhow::Result<Self> {
+        httpx::load_yaml(None, "HEARTBEAT_")
     }
 
     /// Project the shared HTTP fields into an [`httpx::Config`].
     pub fn httpx(&self) -> httpx::Config {
         httpx::Config {
             addr: self.addr.clone(),
+            admin_addr: self.admin_addr.clone(),
+            service_name: "heartbeat".to_owned(),
             shutdown_timeout_secs: self.shutdown_timeout_secs,
             log_level: self.log_level.clone(),
             log_format: self.log_format.clone(),
+            ..self.http.clone()
         }
     }
 

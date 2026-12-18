@@ -8,7 +8,7 @@ async fn main() -> anyhow::Result<()> {
 
     // Tracing first, so spans from dependency setup are captured. The guard
     // flushes buffered spans on drop at the end of `main`.
-    let _tracing = otelx::init(&cfg.otelx(), &cfg.log_level, &cfg.log_format)?;
+    let _tracing = otelx::init(&cfg.otelx(), &cfg.httpx().log_config())?;
 
     tracing::info!(addr = %cfg.addr, topic = %cfg.kafka_topic, "tasks starting");
 

@@ -46,11 +46,21 @@ README; this file is only the high-signal, easy-to-miss bits.
   reason — test the assembled app without binding a socket).
 - Graceful shutdown: `httpx::Server::run` handles SIGINT/SIGTERM; the heartbeat
   worker rides the same signal via `tokio::select!` against the server future.
+- **Two listeners per service.** API routes use `*_ADDR`; health, metrics and
+  `/admin/log-level` use `*_ADMIN_ADDR`. Non-loopback admin requires
+  `*_ADMIN_TOKEN` unless `*_ADMIN_INSECURE=true` (local compose only).
 - **`httpx::Health` checks are synchronous** (`Fn() -> Result<(), String>`), so
   async dependencies (Valkey/Kafka) can't ping inside the readiness handler. The
   `valkey`/`kafka` crates instead run a background probe task that updates an
   `Arc<AtomicBool>`; `readiness_check()` returns a sync closure that just reads
-  the flag. Reuse that pattern for any new async-backed check.
+  the flag. Reuse that pattern for any new async-backed check. `Health` refreshes
+  its cached snapshot every `*_HEALTH_CHECK_INTERVAL_MS`; `/readyz` never runs
+  dependency checks itself.
+- **Telemetry contracts live in `logx`, `httpx` and `otelx`.** Use ECS structured
+  fields and `?logx::json(&value)` for recursive redaction. HTTP metric labels
+  are route templates and standard methods (`_OTHER` otherwise), never raw
+  paths; latency has no status label. Trace context and baggage share one W3C
+  propagator, and untrusted remote sampling decisions are redrawn by default.
 
 ## Data services (Valkey + Kafka)
 

@@ -73,7 +73,7 @@ async fn exports_sdk_and_http_server_spans() {
         otel_endpoint: endpoint,
         ..Default::default()
     };
-    let guard = otelx::init(&cfg, "info", "json").expect("init telemetry");
+    let guard = otelx::init(&cfg, &logx::Config::default()).expect("init telemetry");
     tracing::info_span!("otelx-export").in_scope(|| {});
 
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("free port");
@@ -84,6 +84,8 @@ async fn exports_sdk_and_http_server_spans() {
         shutdown_timeout_secs: 1,
         log_level: "info".to_owned(),
         log_format: "json".to_owned(),
+        admin_addr: "127.0.0.1:0".to_owned(),
+        ..httpx::Config::default()
     })
     .with_routes(axum::Router::new().route("/ping", axum::routing::get(|| async { "pong" })));
     let running = tokio::spawn(server.run());

@@ -1,5 +1,6 @@
 [workspace]
 members = [
+    "crates/logx",
     "crates/httpx",
     "crates/ping",
     "crates/heartbeat",
@@ -37,6 +38,7 @@ strip           = "none"
 # `{ workspace = true [, features = [...]] }`.
 [workspace.dependencies]
 # Internal
+logx             = { path = "crates/logx" }
 httpx            = { path = "crates/httpx" }
 resilient-client = { path = "crates/resilient-client" }
 ratelimit        = { path = "crates/ratelimit" }
@@ -58,10 +60,12 @@ uuid    = { version = "1", features = ["v4"] }
 # Distributed tracing (OpenTelemetry). The versions across the otel ecosystem are
 # tightly coupled — bump them together.
 opentelemetry                   = "0.33"
-opentelemetry_sdk               = { version = "0.33", features = ["rt-tokio"] }
-opentelemetry-otlp              = { version = "0.33", features = ["grpc-tonic", "trace"] }
+opentelemetry_sdk               = { version = "0.33", default-features = false, features = ["trace", "rt-tokio"] }
+opentelemetry-otlp              = { version = "0.33", default-features = false, features = ["grpc-tonic", "trace", "tls-aws-lc", "tls-roots"] }
 opentelemetry-semantic-conventions = "0.33"
 tracing-opentelemetry           = "0.34"
+tonic                           = { version = "0.14", features = ["transport", "tls-aws-lc", "tls-native-roots"] }
+rustls                          = { version = "0.23", default-features = false, features = ["std", "tls12", "aws_lc_rs"] }
 
 # Runtime
 tokio       = { version = "1", features = ["full"] }
@@ -91,6 +95,8 @@ tracing            = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json", "fmt"] }
 prometheus         = "0.14"
 once_cell          = "1"
+regex              = "1"
+time               = { version = "0.3", features = ["formatting"] }
 
 # Serialization
 serde         = { version = "1", features = ["derive"] }

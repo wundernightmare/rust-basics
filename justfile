@@ -10,7 +10,7 @@
 # Service crates that produce a binary.
 SERVICES := "ping heartbeat tasks consumer"
 # Every crate, in dependency order (libs first).
-CRATES := "httpx resilient-client ratelimit secrets valkey kafka otelx ping heartbeat tasks consumer"
+CRATES := "logx httpx resilient-client ratelimit secrets valkey kafka otelx ping heartbeat tasks consumer"
 
 # Show all available recipes
 default:
@@ -131,6 +131,9 @@ ci-full: fmt-check lint test doc-check deny
     @echo "CI-full passed"
 # Forward any recipe to a single crate's justfile, e.g. `just ping test`.
 
+logx +args:
+    just --justfile crates/logx/justfile {{args}}
+
 httpx +args:
     just --justfile crates/httpx/justfile {{args}}
 
@@ -201,7 +204,7 @@ obs-up: infra-up
     fi
     docker compose "${files[@]}" up -d
     echo "OTLP gRPC http://localhost:4317 · VictoriaMetrics http://localhost:9095"
-    echo "Grafana http://localhost:3000 (admin / admin)"
+    echo "Grafana http://localhost:${GRAFANA_PORT:-3000} (admin / admin)"
 
 # Run tasks and consumer with OTLP tracing enabled
 stack-up-otel: obs-up

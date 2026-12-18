@@ -19,16 +19,20 @@
     clippy::module_name_repetitions
 )]
 
+mod admin;
 mod config;
 mod health;
 mod logging;
 mod metrics;
 mod problem;
+mod request;
 mod server;
 
 pub use config::{load_yaml, Config};
-pub use health::Health;
+pub use health::{Health, HealthSnapshot};
 pub use logging::init_tracing;
+pub use logx::{LogControl, LogLevel, LogLevelState};
 pub use metrics::Metrics;
 pub use problem::{Problem, PROBLEM_CONTENT_TYPE};
+pub use request::{RequestBudget, RequestId};
 pub use server::Server;
